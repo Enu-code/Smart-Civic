@@ -1,0 +1,64 @@
+# ─── Core ──────────────────────────────────────────────────────────────────────
+Django==5.1.4
+djangorestframework==3.15.2
+django-cors-headers==4.6.0
+django-filter==24.3
+django-environ==0.11.2
+
+# ─── Database ──────────────────────────────────────────────────────────────────
+psycopg2-binary==2.9.10
+dj-database-url==2.3.0
+
+# ─── Authentication ────────────────────────────────────────────────────────────
+djangorestframework-simplejwt==5.3.1
+django-otp==1.5.4
+pyotp==2.9.0
+
+# ─── Cache & Task Queue ────────────────────────────────────────────────────────
+redis==5.2.1
+django-redis==5.4.0
+celery==5.4.0
+django-celery-beat==2.7.0
+django-celery-results==2.5.1
+
+# ─── Storage ───────────────────────────────────────────────────────────────────
+boto3==1.35.93
+django-storages==1.14.4
+Pillow==11.1.0
+
+# ─── API Documentation ─────────────────────────────────────────────────────────
+drf-spectacular==0.28.0
+drf-spectacular-sidecar==2024.12.1
+
+# ─── Security & Rate Limiting ──────────────────────────────────────────────────
+django-ratelimit==4.1.0
+django-axes==7.0.1
+cryptography==44.0.0
+
+# ─── Monitoring ────────────────────────────────────────────────────────────────
+django-prometheus==2.3.1
+sentry-sdk==2.19.2
+
+# ─── Utilities ─────────────────────────────────────────────────────────────────
+python-dotenv==1.0.1
+factory-boy==3.3.1
+faker==33.1.0
+phonenumbers==8.13.52
+geopy==2.4.1
+
+# ─── AI / ML ───────────────────────────────────────────────────────────────────
+numpy==2.2.1
+scikit-learn==1.6.0
+sentence-transformers==3.3.1
+
+# ─── Testing ───────────────────────────────────────────────────────────────────
+pytest==8.3.4
+pytest-django==4.9.0
+pytest-cov==6.0.0
+pytest-asyncio==0.24.0
+model-bakery==1.20.0
+responses==0.25.3
+
+# ─── Dev Utilities ─────────────────────────────────────────────────────────────
+gunicorn==23.0.0
+whitenoise==6.8.2

@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useApp } from '../context/AppContext';
 import {
-  BarChart3, CheckCircle, Clock, AlertTriangle, Timer, Shield
+  BarChart3, CheckCircle, Clock, AlertTriangle, Timer, Shield, Loader2
 } from 'lucide-react';
 import {
   AreaChart, Area, PieChart, Pie, Cell,
@@ -12,6 +12,7 @@ import StatsCard from '../components/ui/StatsCard';
 import { StatusBadge, PriorityBadge } from '../components/ui/StatusBadge';
 import { timeAgo } from '../utils/helpers';
 import type { ComplaintStatus } from '../data/mockComplaints';
+import { ApiService, mapDjangoCategoryToReact } from '../api';
 import '../styles/AdminDashboard.css';
 
 const CHART_COLORS = ['#00e5a0', '#3b82f6', '#f5a623', '#ff4757', '#a78bfa', '#06b6d4', '#84cc16', '#f97316'];
@@ -19,62 +20,115 @@ const CHART_COLORS = ['#00e5a0', '#3b82f6', '#f5a623', '#ff4757', '#a78bfa', '#0
 export default function AdminDashboard() {
   const { state, dispatch } = useApp();
   const [selectedQueue, setSelectedQueue] = useState<ComplaintStatus | 'All'>('All');
+  const [loading, setLoading] = useState(true);
+  const [analyticsData, setAnalyticsData] = useState<any>(null);
 
-  const totalComplaints = state.complaints.length;
-  const resolved = state.complaints.filter(c => c.status === 'Resolved').length;
-  const active = state.complaints.filter(c => c.status === 'In Progress').length;
-  const pending = state.complaints.filter(c => c.status === 'Submitted' || c.status === 'Under Review').length;
-  const critical = state.complaints.filter(c => c.priority === 'Critical').length;
+  useEffect(() => {
+    async function loadDashboardData() {
+      try {
+        setLoading(true);
+        const liveComplaints = await ApiService.getComplaints();
+        dispatch({ type: 'SET_COMPLAINTS', payload: liveComplaints });
+
+        const analytics = await ApiService.getAnalyticsOverview();
+        setAnalyticsData(analytics);
+      } catch (err) {
+        console.error('Failed to load dashboard data:', err);
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadDashboardData();
+  }, [dispatch]);
+
+  const handleUpdateStatus = async (dbId: string, nextStatus: string) => {
+    try {
+      await ApiService.updateStatus(dbId, nextStatus, `Status updated via Admin Dashboard.`);
+      // Refresh list and analytics
+      const liveComplaints = await ApiService.getComplaints();
+      dispatch({ type: 'SET_COMPLAINTS', payload: liveComplaints });
+
+      const analytics = await ApiService.getAnalyticsOverview();
+      setAnalyticsData(analytics);
+    } catch (err) {
+      console.error('Failed to update complaint status:', err);
+      alert(err instanceof Error ? err.message : 'Failed to update status');
+    }
+  };
+
+  const complaints = state.complaints;
+  const totalComplaints = analyticsData?.summary?.total_complaints ?? complaints.length;
+  const resolved = analyticsData?.summary?.resolved ?? complaints.filter(c => c.status === 'Resolved').length;
+  const active = complaints.filter(c => c.status === 'In Progress').length;
+  const pending = complaints.filter(c => c.status === 'Submitted' || c.status === 'Under Review').length;
+  const critical = complaints.filter(c => c.priority === 'Critical').length;
+  const avgResolutionHours = analyticsData?.summary?.avg_resolution_hours ?? 52;
 
   // Category data for pie chart
-  const categoryData = Object.entries(
-    state.complaints.reduce<Record<string, number>>((acc, c) => {
-      acc[c.category] = (acc[c.category] || 0) + 1;
-      return acc;
-    }, {})
-  ).map(([name, value]) => ({ name, value }));
+  const categoryData = analyticsData?.by_category
+    ? analyticsData.by_category.map((item: any) => ({
+        name: mapDjangoCategoryToReact(item.category),
+        value: item.count
+      }))
+    : Object.entries(
+        complaints.reduce<Record<string, number>>((acc, c) => {
+          acc[c.category] = (acc[c.category] || 0) + 1;
+          return acc;
+        }, {})
+      ).map(([name, value]) => ({ name, value }));
 
-  // Trend data (simulated weekly)
-  const trendData = [
-    { week: 'W1', submitted: 32, resolved: 28 },
-    { week: 'W2', submitted: 45, resolved: 38 },
-    { week: 'W3', submitted: 38, resolved: 42 },
-    { week: 'W4', submitted: 52, resolved: 35 },
-    { week: 'W5', submitted: 41, resolved: 44 },
-    { week: 'W6', submitted: 48, resolved: 40 },
-  ];
+  // Trend data
+  const trendData = analyticsData?.daily_trend && analyticsData.daily_trend.length > 0
+    ? analyticsData.daily_trend.map((item: any) => {
+        const dateStr = item.date;
+        const formattedDate = dateStr ? dateStr.substring(5) : '';
+        return {
+          week: formattedDate,
+          submitted: item.count,
+          resolved: item.resolved
+        };
+      })
+    : [
+        { week: 'W1', submitted: 32, resolved: 28 },
+        { week: 'W2', submitted: 45, resolved: 38 },
+        { week: 'W3', submitted: 38, resolved: 42 },
+        { week: 'W4', submitted: 52, resolved: 35 },
+        { week: 'W5', submitted: 41, resolved: 44 },
+        { week: 'W6', submitted: 48, resolved: 40 },
+      ];
 
   // Priority data
   const priorityData = [
-    { name: 'Critical', count: state.complaints.filter(c => c.priority === 'Critical').length, color: '#ff4757' },
-    { name: 'High', count: state.complaints.filter(c => c.priority === 'High').length, color: '#f5a623' },
-    { name: 'Medium', count: state.complaints.filter(c => c.priority === 'Medium').length, color: '#3b82f6' },
-    { name: 'Low', count: state.complaints.filter(c => c.priority === 'Low').length, color: '#00e5a0' },
+    { name: 'Critical', count: complaints.filter(c => c.priority === 'Critical').length, color: '#ff4757' },
+    { name: 'High', count: complaints.filter(c => c.priority === 'High').length, color: '#f5a623' },
+    { name: 'Medium', count: complaints.filter(c => c.priority === 'Medium').length, color: '#3b82f6' },
+    { name: 'Low', count: complaints.filter(c => c.priority === 'Low').length, color: '#00e5a0' },
   ];
 
   // Department performance
   const departments = Object.entries(
-    state.complaints.reduce<Record<string, { total: number; resolved: number }>>((acc, c) => {
-      if (!acc[c.department]) acc[c.department] = { total: 0, resolved: 0 };
-      acc[c.department].total++;
-      if (c.status === 'Resolved') acc[c.department].resolved++;
+    complaints.reduce<Record<string, { total: number; resolved: number }>>((acc, c) => {
+      const dept = c.department || 'General Dept.';
+      if (!acc[dept]) acc[dept] = { total: 0, resolved: 0 };
+      acc[dept].total++;
+      if (c.status === 'Resolved') acc[dept].resolved++;
       return acc;
     }, {})
   ).map(([name, data]) => ({
     name: name.replace(' Dept.', ''),
     total: data.total,
     resolved: data.resolved,
-    rate: Math.round((data.resolved / data.total) * 100),
+    rate: Math.round((data.resolved / data.total) * 100) || 0,
   }));
 
   // Queue
-  const queueComplaints = state.complaints
+  const queueComplaints = complaints
     .filter(c => selectedQueue === 'All' || c.status === selectedQueue)
     .sort((a, b) => {
       const po = { Critical: 0, High: 1, Medium: 2, Low: 3 };
       return po[a.priority] - po[b.priority];
     })
-    .slice(0, 8);
+    .slice(0, 10);
 
   const customTooltipStyle = {
     backgroundColor: '#161b22',
@@ -84,6 +138,15 @@ export default function AdminDashboard() {
     fontSize: '12px',
     fontFamily: 'Manrope, sans-serif',
   };
+
+  if (loading) {
+    return (
+      <div className="admin-container" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', gap: '1rem' }}>
+        <Loader2 className="spinner" size={48} style={{ color: 'var(--color-teal)' }} />
+        <span style={{ color: 'var(--color-text-dim)', fontSize: '0.875rem', fontWeight: 500 }}>Syncing with command center...</span>
+      </div>
+    );
+  }
 
   return (
     <div className="admin-container">
@@ -105,7 +168,7 @@ export default function AdminDashboard() {
         <StatsCard title="Active Cases" value={active} icon={Clock} color="#f5a623" delay={0.05} trend={{ value: 5, positive: false }} />
         <StatsCard title="Resolved" value={resolved} icon={CheckCircle} color="#00e5a0" delay={0.1} trend={{ value: 18, positive: true }} />
         <StatsCard title="Critical Alerts" value={critical} icon={AlertTriangle} color="#ff4757" delay={0.15} />
-        <StatsCard title="Avg. Resolution" value={52} suffix="h" icon={Timer} color="#a78bfa" delay={0.2} trend={{ value: 7, positive: true }} />
+        <StatsCard title="Avg. Resolution" value={avgResolutionHours} suffix="h" icon={Timer} color="#a78bfa" delay={0.2} trend={{ value: 7, positive: true }} />
       </div>
 
       {/* Charts Row */}
@@ -119,7 +182,7 @@ export default function AdminDashboard() {
         >
           <div className="chart-panel-header">
             <h3 className="chart-panel-title">Resolution Trends</h3>
-            <span className="chart-panel-tag">Last 6 weeks</span>
+            <span className="chart-panel-tag">Last 30 Days</span>
           </div>
           <ResponsiveContainer width="100%" height={240}>
             <AreaChart data={trendData}>
@@ -163,7 +226,7 @@ export default function AdminDashboard() {
                 paddingAngle={3}
                 dataKey="value"
               >
-                {categoryData.map((entry, i) => (
+                {categoryData.map((entry: any, i: number) => (
                   <Cell key={entry.name} fill={CHART_COLORS[i % CHART_COLORS.length]} />
                 ))}
               </Pie>
@@ -171,7 +234,7 @@ export default function AdminDashboard() {
             </PieChart>
           </ResponsiveContainer>
           <div className="grid grid-cols-2 gap-1 mt-2">
-            {categoryData.slice(0, 6).map((entry, i) => (
+            {categoryData.slice(0, 6).map((entry: any, i: number) => (
               <div key={entry.name} className="flex items-center gap-1.5" style={{ margin: '0.125rem 0' }}>
                 <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: CHART_COLORS[i % CHART_COLORS.length] }} />
                 <span className="text-[10px] text-text-muted truncate">{entry.name}</span>
@@ -294,7 +357,7 @@ export default function AdminDashboard() {
               <div className="queue-actions">
                 {c.status === 'Submitted' && (
                   <button
-                    onClick={() => dispatch({ type: 'UPDATE_STATUS', payload: { id: c.id, status: 'Under Review', note: 'Reviewed by admin' } })}
+                    onClick={() => handleUpdateStatus(c.dbId || c.id, 'Under Review')}
                     className="action-pill-btn review-btn"
                   >
                     Review
@@ -302,7 +365,7 @@ export default function AdminDashboard() {
                 )}
                 {c.status === 'Under Review' && (
                   <button
-                    onClick={() => dispatch({ type: 'UPDATE_STATUS', payload: { id: c.id, status: 'In Progress', note: 'Work assigned by admin' } })}
+                    onClick={() => handleUpdateStatus(c.dbId || c.id, 'In Progress')}
                     className="action-pill-btn assign-btn"
                   >
                     Assign
@@ -310,7 +373,7 @@ export default function AdminDashboard() {
                 )}
                 {c.status === 'In Progress' && (
                   <button
-                    onClick={() => dispatch({ type: 'UPDATE_STATUS', payload: { id: c.id, status: 'Resolved', note: 'Marked as resolved by admin' } })}
+                    onClick={() => handleUpdateStatus(c.dbId || c.id, 'Resolved')}
                     className="action-pill-btn resolve-btn"
                   >
                     Resolve

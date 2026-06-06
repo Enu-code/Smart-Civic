@@ -21,6 +21,7 @@ interface Notification {
 type AppAction =
   | { type: 'TOGGLE_ROLE' }
   | { type: 'ADD_COMPLAINT'; payload: Omit<Complaint, 'id' | 'timeline' | 'upvotes' | 'estimatedResolution' | 'department'> }
+  | { type: 'SET_COMPLAINTS'; payload: Complaint[] }
   | { type: 'UPDATE_STATUS'; payload: { id: string; status: ComplaintStatus; note: string } }
   | { type: 'ASSIGN_DEPARTMENT'; payload: { id: string; department: string } }
   | { type: 'TOGGLE_SIDEBAR' }
@@ -62,6 +63,12 @@ function appReducer(state: AppState, action: AppAction): AppState {
         ...state,
         role: state.role === 'citizen' ? 'admin' : 'citizen',
         currentUser: state.role === 'citizen' ? currentAdmin : currentCitizen,
+      };
+
+    case 'SET_COMPLAINTS':
+      return {
+        ...state,
+        complaints: action.payload,
       };
 
     case 'ADD_COMPLAINT': {

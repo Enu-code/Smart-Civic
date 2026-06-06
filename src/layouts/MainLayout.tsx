@@ -5,6 +5,8 @@ import Topbar from '../components/ui/Topbar';
 import MobileCitizenMenu from '../components/ui/MobileCitizenMenu';
 import { useApp } from '../context/AppContext';
 import { Home, FileWarning, MapPin, Trophy, Wind } from 'lucide-react';
+import { ApiService } from '../api';
+import { useEffect } from 'react';
 
 const bottomNavLinks = [
   { to: '/dashboard', icon: Home, label: 'Home' },
@@ -15,9 +17,21 @@ const bottomNavLinks = [
 ];
 
 export default function MainLayout() {
-  const { state } = useApp();
+  const { state, dispatch } = useApp();
   const location = useLocation();
   const sidebarWidth = state.sidebarCollapsed ? '68px' : '240px';
+
+  useEffect(() => {
+    async function loadComplaints() {
+      try {
+        const liveComplaints = await ApiService.getComplaints();
+        dispatch({ type: 'SET_COMPLAINTS', payload: liveComplaints });
+      } catch (err) {
+        console.error('Failed to load complaints from API:', err);
+      }
+    }
+    loadComplaints();
+  }, [dispatch]);
 
   if (state.role === 'citizen') {
     return (

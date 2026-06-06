@@ -3,6 +3,7 @@ import { useApp } from '../context/AppContext';
 import { useNavigate } from 'react-router-dom';
 import { Upload, X, Loader2, ChevronDown, Navigation } from 'lucide-react';
 import type { ComplaintCategory, Priority } from '../data/mockComplaints';
+import { ApiService } from '../api';
 import '../styles/ReportComplaint.css';
 
 const categories: ComplaintCategory[] = [
@@ -55,29 +56,56 @@ export default function ReportComplaint() {
     }, 1200);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.category) return;
     setIsSubmitting(true);
 
-    setTimeout(() => {
-      const complaint = {
+    try {
+      const payload = {
         title: `${form.category} issue at ${form.site || 'Site'}`,
         description: form.description || `Issue reported by citizen. Phone: ${form.phone}`,
-        category: form.category as ComplaintCategory,
-        status: 'Submitted' as const,
+        category: form.category,
         priority: form.priority,
-        location: { lat: 28.6139, lng: 77.2090, address: `${form.site || 'Main Campus'}` },
+        location: {
+          lat: 28.6139,
+          lng: 77.2090,
+          address: form.site || 'Main Campus'
+        },
         imageUrl: imagePreview || '',
-        citizenId: state.currentUser.id,
-        citizenName: state.currentUser.name,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
       };
-      dispatch({ type: 'ADD_COMPLAINT', payload: complaint });
+
+      const newComplaint = await ApiService.createComplaint(payload);
+      if (newComplaint) {
+        // Fetch fresh complaints list from backend
+        const liveComplaints = await ApiService.getComplaints();
+        dispatch({ type: 'SET_COMPLAINTS', payload: liveComplaints });
+
+        // Add a notification about successful creation
+        dispatch({
+          type: 'ADD_COMPLAINT',
+          payload: {
+            title: newComplaint.title,
+            description: newComplaint.description,
+            category: form.category,
+            status: 'Submitted',
+            priority: form.priority,
+            location: newComplaint.location,
+            imageUrl: newComplaint.imageUrl,
+            citizenId: newComplaint.citizenId,
+            citizenName: newComplaint.citizenName,
+            createdAt: newComplaint.createdAt,
+            updatedAt: newComplaint.updatedAt,
+          }
+        });
+      }
       setIsSubmitting(false);
       navigate('/dashboard');
-    }, 1500);
+    } catch (error) {
+      console.error('Failed to submit complaint:', error);
+      alert(error instanceof Error ? error.message : 'An error occurred while submitting');
+      setIsSubmitting(false);
+    }
   };
 
   return (
