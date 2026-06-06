@@ -1,0 +1,161 @@
+/* MobileCitizenMenu.css */
+.mobile-topbar {
+  height: 4rem;
+  background-color: var(--color-void);
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1.25rem;
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+
+.topbar-icon-btn {
+  background: transparent;
+  border: none;
+  color: var(--color-teal);
+  padding: 0.5rem;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.topbar-icon-btn:hover {
+  background-color: rgba(0, 229, 160, 0.1);
+}
+
+.topbar-icon-btn:active {
+  transform: scale(0.95);
+}
+
+.topbar-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.topbar-title {
+  font-family: var(--font-display);
+  font-weight: bold;
+  font-size: 1.125rem;
+  color: var(--color-text);
+  letter-spacing: -0.02em;
+}
+
+.topbar-subtitle {
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  color: var(--color-teal);
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  margin-top: -0.125rem;
+}
+
+.topbar-left-spacer {
+  width: 40px;
+  height: 40px;
+}
+
+/* Profile Dropdown Overlay */
+.profile-dropdown-backdrop {
+  position: absolute;
+  inset: 0;
+  background: transparent;
+  z-index: 45;
+}
+
+.profile-dropdown-card {
+  position: absolute;
+  top: 4.5rem;
+  right: 1.25rem;
+  width: 170px;
+  background: rgba(22, 27, 34, 0.85);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0.75rem;
+  padding: 0.75rem;
+  box-shadow: 
+    0 10px 30px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  z-index: 48;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.profile-user-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem;
+}
+
+.profile-user-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.profile-user-details {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.profile-user-name {
+  font-family: var(--font-display);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--color-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.profile-user-points {
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  font-weight: 700;
+  color: var(--color-teal);
+  margin-top: 0.0625rem;
+}
+
+.profile-dropdown-divider {
+  height: 1px;
+  background-color: var(--color-border);
+  margin: 0.25rem 0;
+}
+
+.profile-action-btn {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  color: var(--color-text-mid);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  padding: 0.5rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.profile-action-btn:hover {
+  background: rgba(0, 229, 160, 0.08);
+  border-color: var(--color-teal);
+  color: var(--color-teal);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(0, 229, 160, 0.15);
+}
+
+.profile-action-btn:active {
+  transform: translateY(0);
+}
