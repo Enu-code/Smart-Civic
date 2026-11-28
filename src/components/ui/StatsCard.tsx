@@ -3,6 +3,7 @@ import { motion, useInView } from 'framer-motion';
 import { useRef } from 'react';
 import { type LucideIcon } from 'lucide-react';
 import AnimatedCounter from './AnimatedCounter';
+import '../../styles/StatsCard.css';
 
 interface StatsCardProps {
   title: string;
@@ -26,43 +27,40 @@ export default function StatsCard({ title, value, prefix, suffix, icon: Icon, tr
       initial={{ opacity: 0, y: 20 }}
       animate={inView ? { opacity: 1, y: 0 } : {}}
       transition={{ duration: 0.5, delay }}
-      className="relative group"
+      className="stats-card-wrapper"
     >
       <div
-        className="bg-surface border border-border rounded-lg p-5 hover-lift hover-glow transition-all duration-300 overflow-hidden"
-        style={{ '--hover-color': color } as React.CSSProperties}
+        className="stats-card"
+        style={{ '--card-color': color } as React.CSSProperties}
       >
         {/* Accent line */}
         <div
-          className="absolute top-0 left-0 right-0 h-[2px] opacity-60 group-hover:opacity-100 transition-opacity"
+          className="stats-card-accent"
           style={{ background: `linear-gradient(90deg, ${color}, transparent)` }}
         />
 
-        <div className="flex items-start justify-between mb-3">
+        <div className="stats-card-header">
           <div
-            className="w-10 h-10 rounded-md flex items-center justify-center"
+            className="stats-card-icon"
             style={{ background: `${color}15`, color }}
           >
             <Icon size={20} />
           </div>
           {trend && (
             <span
-              className="text-xs font-mono px-2 py-1 rounded-md"
-              style={{
-                color: trend.positive ? '#00e5a0' : '#ff4757',
-                background: trend.positive ? '#00e5a015' : '#ff475715',
-              }}
+              className={`stats-card-trend ${trend.positive ? 'positive' : 'negative'}`}
             >
               {trend.positive ? '↑' : '↓'} {Math.abs(trend.value)}%
             </span>
           )}
         </div>
 
-        <div className="text-2xl font-display font-bold text-text mb-1">
-          <AnimatedCounter end={value} prefix={prefix} suffix={suffix} />
+        <div className="stats-card-content">
+          <div className="stats-card-value">
+            <AnimatedCounter end={value} prefix={prefix} suffix={suffix} />
+          </div>
+          <p className="stats-card-title">{title}</p>
         </div>
-
-        <p className="text-sm text-text-muted">{title}</p>
       </div>
     </motion.div>
   );

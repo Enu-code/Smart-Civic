@@ -43,13 +43,26 @@ export default function AdminDashboard() {
 
   const handleUpdateStatus = async (dbId: string, nextStatus: string) => {
     try {
-      await ApiService.updateStatus(dbId, nextStatus, `Status updated via Admin Dashboard.`);
-      // Refresh list and analytics
-      const liveComplaints = await ApiService.getComplaints();
-      dispatch({ type: 'SET_COMPLAINTS', payload: liveComplaints });
+      try {
+        await ApiService.updateStatus(dbId, nextStatus, `Status updated via Admin Dashboard.`);
+        // Refresh list and analytics
+        const liveComplaints = await ApiService.getComplaints();
+        dispatch({ type: 'SET_COMPLAINTS', payload: liveComplaints });
 
-      const analytics = await ApiService.getAnalyticsOverview();
-      setAnalyticsData(analytics);
+        const analytics = await ApiService.getAnalyticsOverview();
+        setAnalyticsData(analytics);
+      } catch (apiErr) {
+        console.warn('Backend API failed to update status. Falling back to local state:', apiErr);
+        // Fallback locally
+        dispatch({
+          type: 'UPDATE_STATUS',
+          payload: {
+            id: dbId,
+            status: nextStatus as any,
+            note: `Status updated via Admin Dashboard (Offline Mode).`
+          }
+        });
+      }
     } catch (err) {
       console.error('Failed to update complaint status:', err);
       alert(err instanceof Error ? err.message : 'Failed to update status');
@@ -62,7 +75,7 @@ export default function AdminDashboard() {
   const active = complaints.filter(c => c.status === 'In Progress').length;
   const pending = complaints.filter(c => c.status === 'Submitted' || c.status === 'Under Review').length;
   const critical = complaints.filter(c => c.priority === 'Critical').length;
-  const avgResolutionHours = analyticsData?.summary?.avg_resolution_hours ?? 52;
+  const avgResolutionHours = analyticsData?.summary?.avg_resolution_hours ?? 0;
 
   // Category data for pie chart
   const categoryData = analyticsData?.by_category
@@ -88,14 +101,7 @@ export default function AdminDashboard() {
           resolved: item.resolved
         };
       })
-    : [
-        { week: 'W1', submitted: 32, resolved: 28 },
-        { week: 'W2', submitted: 45, resolved: 38 },
-        { week: 'W3', submitted: 38, resolved: 42 },
-        { week: 'W4', submitted: 52, resolved: 35 },
-        { week: 'W5', submitted: 41, resolved: 44 },
-        { week: 'W6', submitted: 48, resolved: 40 },
-      ];
+    : [];
 
   // Priority data
   const priorityData = [
@@ -124,11 +130,8 @@ export default function AdminDashboard() {
   // Queue
   const queueComplaints = complaints
     .filter(c => selectedQueue === 'All' || c.status === selectedQueue)
-    .sort((a, b) => {
-      const po = { Critical: 0, High: 1, Medium: 2, Low: 3 };
-      return po[a.priority] - po[b.priority];
-    })
-    .slice(0, 10);
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .slice(0, 50);
 
   const customTooltipStyle = {
     backgroundColor: '#161b22',
@@ -165,10 +168,10 @@ export default function AdminDashboard() {
       {/* KPI Row */}
       <div className="admin-kpi-row">
         <StatsCard title="Total Complaints" value={totalComplaints} icon={BarChart3} color="#3b82f6" delay={0} />
-        <StatsCard title="Active Cases" value={active} icon={Clock} color="#f5a623" delay={0.05} trend={{ value: 5, positive: false }} />
-        <StatsCard title="Resolved" value={resolved} icon={CheckCircle} color="#00e5a0" delay={0.1} trend={{ value: 18, positive: true }} />
+        <StatsCard title="Active Cases" value={active} icon={Clock} color="#f5a623" delay={0.05} />
+        <StatsCard title="Resolved" value={resolved} icon={CheckCircle} color="#00e5a0" delay={0.1} />
         <StatsCard title="Critical Alerts" value={critical} icon={AlertTriangle} color="#ff4757" delay={0.15} />
-        <StatsCard title="Avg. Resolution" value={avgResolutionHours} suffix="h" icon={Timer} color="#a78bfa" delay={0.2} trend={{ value: 7, positive: true }} />
+        <StatsCard title="Avg. Resolution" value={avgResolutionHours} suffix="h" icon={Timer} color="#a78bfa" delay={0.2} />
       </div>
 
       {/* Charts Row */}

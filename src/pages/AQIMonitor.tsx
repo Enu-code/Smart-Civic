@@ -1,11 +1,13 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid,
   Tooltip, ResponsiveContainer
 } from 'recharts';
 import { Wind, AlertTriangle, Heart, ThermometerSun, Droplets, TrendingUp, ChevronLeft, ChevronRight } from 'lucide-react';
-import { mockAQIZones, aqiColors, getAQICategory, cityAverageAQI, type AQIZone } from '../data/mockAQI';
+import { mockAQIZones, aqiColors, getAQICategory } from '../data/mockAQI';
+import type { AQIZone } from '../data/mockAQI';
+import { useRealAQI } from '../hooks/useRealAQI';
 import AnimatedCounter from '../components/ui/AnimatedCounter';
 import '../styles/AQIMonitor.css';
 
@@ -22,10 +24,31 @@ const daysOfWeek = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const hours = Array.from({ length: 24 }, (_, i) => `${i}:00`);
 
 export default function AQIMonitor() {
-  const [selectedZone, setSelectedZone] = useState<AQIZone>(mockAQIZones[0]);
+  const { loading, error, userZone, weather } = useRealAQI();
+  const activeZones = userZone ? [userZone, ...mockAQIZones] : mockAQIZones;
+  const [selectedZone, setSelectedZone] = useState<AQIZone>(activeZones[0]);
   const scrollerRef = useRef<HTMLDivElement>(null);
-  const cityCategory = getAQICategory(cityAverageAQI);
+
+  // Update selected zone when user location is fetched
+  useEffect(() => {
+    if (userZone) {
+      setSelectedZone(userZone);
+    }
+  }, [userZone]);
+
+  if (loading) {
+    return (
+      <div className="aqi-container" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', color: 'var(--color-text)' }}>
+        <p>Loading real-time air quality data for your location...</p>
+      </div>
+    );
+  }
+
+  const currentCityZone = userZone || mockAQIZones[0];
+  const cityCategory = currentCityZone.category;
   const cityColor = aqiColors[cityCategory];
+  const currentCityAQI = currentCityZone.currentAQI;
+  const cityName = currentCityZone.name;
 
   const scroll = (direction: 'left' | 'right') => {
     if (scrollerRef.current) {
@@ -80,12 +103,12 @@ export default function AQIMonitor() {
             <div
               className="aqi-dial"
               style={{
-                background: `conic-gradient(${cityColor} ${cityAverageAQI / 5}deg, #1c2333 0deg)`,
+                background: `conic-gradient(${cityColor} ${currentCityAQI / 5}deg, #1c2333 0deg)`,
               }}
             >
               <div className="aqi-dial-inner">
                 <span className="aqi-dial-value" style={{ color: cityColor }}>
-                  <AnimatedCounter end={cityAverageAQI} />
+                  <AnimatedCounter end={currentCityAQI} />
                 </span>
                 <span className="aqi-dial-label">AQI</span>
               </div>
@@ -99,26 +122,26 @@ export default function AQIMonitor() {
           {/* Info */}
           <div>
             <p className="aqi-overview-text">
-              New Delhi is currently experiencing {cityCategory.toLowerCase()} air quality conditions.
-              {cityAverageAQI > 150
-                ? ' Sensitive groups should limit outdoor activities. Industrial zones show elevated pollution levels.'
+              {cityName} is currently experiencing {cityCategory.toLowerCase()} air quality conditions.
+              {currentCityAQI > 150
+                ? ' Sensitive groups should limit outdoor activities. Elevated pollution levels detected.'
                 : ' General outdoor activities are safe for most individuals.'}
             </p>
             
             <div className="aqi-weather-grid">
               <div className="weather-item">
                 <ThermometerSun size={16} color="#f5a623" />
-                <p className="weather-val">38°C</p>
+                <p className="weather-val">{weather?.temperature ?? 38}°C</p>
                 <p className="weather-label">Temp</p>
               </div>
               <div className="weather-item">
                 <Droplets size={16} color="#3b82f6" />
-                <p className="weather-val">62%</p>
+                <p className="weather-val">{weather?.humidity ?? 62}%</p>
                 <p className="weather-label">Humidity</p>
               </div>
               <div className="weather-item">
                 <Wind size={16} color="#00e5a0" />
-                <p className="weather-val">12 <span style={{ fontSize: '10px' }}>km/h</span></p>
+                <p className="weather-val">{weather?.windSpeed ?? 12} <span style={{ fontSize: '10px' }}>km/h</span></p>
                 <p className="weather-label">Wind</p>
               </div>
             </div>
@@ -151,7 +174,7 @@ export default function AQIMonitor() {
           </div>
         </div>
         <div className="zone-scroller" ref={scrollerRef}>
-          {mockAQIZones.map((zone) => {
+          {activeZones.map((zone) => {
             const color = aqiColors[zone.category];
             const isSelected = zone.id === selectedZone.id;
             return (

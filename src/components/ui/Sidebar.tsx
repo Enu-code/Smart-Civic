@@ -1,4 +1,4 @@
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useApp } from '../../context/AppContext';
 import {
@@ -16,6 +16,7 @@ const adminLinks = [
 export default function Sidebar() {
   const { state, dispatch } = useApp();
   const location = useLocation();
+  const navigate = useNavigate();
   const collapsed = state.sidebarCollapsed;
 
   return (
@@ -85,7 +86,10 @@ export default function Sidebar() {
       {/* Role Switcher */}
       <div className="sidebar-role-switcher-container">
         <button
-          onClick={() => dispatch({ type: 'TOGGLE_ROLE' })}
+          onClick={() => {
+            dispatch({ type: 'TOGGLE_ROLE' });
+            navigate(state.role === 'admin' ? '/dashboard' : '/admin');
+          }}
           className={`sidebar-role-switcher-btn ${state.role === 'admin' ? 'admin-mode' : 'citizen-mode'}`}
           title={collapsed ? (state.role === 'admin' ? 'Admin Mode' : 'Citizen Mode') : undefined}
         >

@@ -1,7 +1,8 @@
 import { motion } from 'framer-motion';
-import { Trophy, Award, Lock, TrendingUp } from 'lucide-react';
+import { Trophy, Award, Lock, TrendingUp, Info } from 'lucide-react';
 import { mockUsers, allBadges } from '../data/mockUsers';
 import { useApp } from '../context/AppContext';
+import { calculateUserPoints } from '../utils/helpers';
 import AnimatedCounter from '../components/ui/AnimatedCounter';
 import '../styles/Leaderboard.css';
 
@@ -10,7 +11,15 @@ const podiumLabels = ['🥇', '🥈', '🥉'];
 
 export default function Leaderboard() {
   const { state } = useApp();
-  const citizens = mockUsers.filter(u => u.role === 'citizen').sort((a, b) => b.rewardPoints - a.rewardPoints);
+  
+  const citizens = mockUsers
+    .filter(u => u.role === 'citizen')
+    .map(u => ({
+      ...u,
+      rewardPoints: calculateUserPoints(u.id, state.complaints, u.rewardPoints)
+    }))
+    .sort((a, b) => b.rewardPoints - a.rewardPoints);
+    
   const top3 = citizens.slice(0, 3);
   const currentUserData = citizens.find(u => u.id === state.currentUser.id);
 
@@ -160,13 +169,24 @@ export default function Leaderboard() {
           Achievement Badges
         </h3>
         <div className="badges-grid">
-          {allBadges.map((badge) => (
-            <motion.div
+          {allBadges.map((badge, index) => (
+            <div
               key={badge.id}
               className={`badge-item ${badge.unlocked ? 'unlocked' : 'locked'}`}
-              whileHover={badge.unlocked ? { scale: 1.05 } : {}}
-              title={badge.description}
             >
+              {/* Info button for locked badges */}
+              {!badge.unlocked && (
+                <div className="badge-info-btn" aria-label={`How to earn: ${badge.name}`}>
+                  <Info size={10} />
+                  <div className={`badge-tooltip ${index < 3 ? 'tooltip-down' : ''}`}>
+                    <p className="badge-tooltip-title">How to earn</p>
+                    <p className="badge-tooltip-desc">{badge.description}</p>
+                    <div className="badge-tooltip-criteria">
+                      🎯 {badge.criteria}
+                    </div>
+                  </div>
+                </div>
+              )}
               <div className="badge-icon-wrapper">
                 {badge.icon}
                 {!badge.unlocked && (
@@ -174,7 +194,10 @@ export default function Leaderboard() {
                 )}
               </div>
               <p className="badge-name">{badge.name}</p>
-            </motion.div>
+              {badge.unlocked && badge.unlockedDate && (
+                <p className="badge-unlocked-date">✅ {badge.unlockedDate}</p>
+              )}
+            </div>
           ))}
         </div>
 

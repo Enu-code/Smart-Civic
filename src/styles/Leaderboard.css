@@ -30,7 +30,7 @@
   border-radius: 1rem;
   padding: 1.25rem;
   position: relative;
-  overflow: hidden;
+  overflow: visible;
 }
 
 /* Podium */
@@ -217,7 +217,117 @@
 
 .badge-item.locked {
   background-color: rgba(22, 27, 34, 0.5);
-  opacity: 0.5;
+  opacity: 0.7;
+  position: relative;
+}
+
+/* Info button — top-right corner of locked badge */
+.badge-info-btn {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: rgba(139, 148, 158, 0.25);
+  border: 1px solid rgba(139, 148, 158, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-dim);
+  cursor: pointer;
+  z-index: 10;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.badge-info-btn:hover {
+  background: rgba(0, 229, 160, 0.15);
+  border-color: var(--color-teal);
+  color: var(--color-teal);
+}
+
+/* Tooltip popup */
+.badge-tooltip {
+  display: none;
+  position: absolute;
+  bottom: calc(100% + 8px);
+  right: -4px;
+  width: 160px;
+  background: #1c2333;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 0.6rem 0.75rem;
+  z-index: 100;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  pointer-events: none;
+}
+
+/* Arrow pointing down */
+.badge-tooltip::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  right: 10px;
+  border: 6px solid transparent;
+  border-top-color: var(--color-border);
+}
+.badge-tooltip::before {
+  content: '';
+  position: absolute;
+  top: calc(100% - 1px);
+  right: 11px;
+  border: 5px solid transparent;
+  border-top-color: #1c2333;
+  z-index: 1;
+}
+
+/* Downward tooltip for top-row badges */
+.badge-tooltip.tooltip-down {
+  bottom: auto;
+  top: calc(100% + 8px);
+}
+
+/* Arrow pointing UP for downward tooltip */
+.badge-tooltip.tooltip-down::after {
+  top: auto;
+  bottom: 100%;
+  border-top-color: transparent;
+  border-bottom-color: var(--color-border);
+}
+.badge-tooltip.tooltip-down::before {
+  top: auto;
+  bottom: calc(100% - 1px);
+  border-top-color: transparent;
+  border-bottom-color: #1c2333;
+}
+
+.badge-info-btn:hover .badge-tooltip {
+  display: block;
+}
+
+.badge-tooltip-title {
+  font-size: 0.6rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-teal);
+  margin-bottom: 0.3rem;
+}
+
+.badge-tooltip-desc {
+  font-size: 0.6rem;
+  color: var(--color-text-muted);
+  line-height: 1.4;
+  margin-bottom: 0.4rem;
+}
+
+.badge-tooltip-criteria {
+  font-size: 0.6rem;
+  font-weight: 600;
+  color: var(--color-amber);
+  background: rgba(245, 166, 35, 0.1);
+  border-radius: 4px;
+  padding: 0.25rem 0.4rem;
 }
 
 .badge-icon-wrapper {
@@ -235,8 +345,29 @@
 
 .badge-name {
   font-size: 0.625rem;
+  font-weight: 600;
   color: var(--color-text-muted);
   line-height: 1.2;
+  margin-bottom: 0.2rem;
+}
+
+.badge-criteria {
+  font-size: 0.55rem;
+  color: var(--color-text-dim);
+  line-height: 1.3;
+  text-align: center;
+  opacity: 0.8;
+}
+
+.badge-item.unlocked .badge-criteria {
+  color: var(--color-teal);
+  opacity: 1;
+}
+
+.badge-unlocked-date {
+  font-size: 0.5rem;
+  color: var(--color-teal);
+  margin-top: 0.2rem;
 }
 
 /* Progress */

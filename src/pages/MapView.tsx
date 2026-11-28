@@ -1,12 +1,12 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { MapContainer, TileLayer, Marker, Popup, CircleMarker } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useApp } from '../context/AppContext';
 import { StatusBadge, PriorityBadge } from '../components/ui/StatusBadge';
-import { Filter, Layers, X } from 'lucide-react';
-import { getCategoryColor, timeAgo } from '../utils/helpers';
+import { Filter, Layers, X, Navigation } from 'lucide-react';
+import { getCategoryColor, getPriorityColor, timeAgo } from '../utils/helpers';
 import type { ComplaintCategory, ComplaintStatus, Priority } from '../data/mockComplaints';
 
 // Fix default marker icon
@@ -37,21 +37,45 @@ export default function MapView() {
     ), [state.complaints, categoryFilter, statusFilter, priorityFilter]
   );
 
-  const defaultCenter: [number, number] = [28.6139, 77.2090];
+  const [mapCenter, setMapCenter] = useState<[number, number]>([28.6139, 77.2090]);
+  const [userLocation, setUserLocation] = useState<[number, number] | null>(null);
+
+  useEffect(() => {
+    if ('geolocation' in navigator) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const coords: [number, number] = [position.coords.latitude, position.coords.longitude];
+          setMapCenter(coords);
+          setUserLocation(coords);
+        },
+        (error) => {
+          console.error("Error getting location:", error);
+        }
+      );
+    }
+  }, []);
 
   return (
     <div className="-m-6 h-[calc(100vh-64px)] relative">
       {/* Map */}
       <MapContainer
-        center={defaultCenter}
-        zoom={11}
-        className="w-full h-full z-0"
+        center={mapCenter}
+        zoom={13}
+        className="w-full h-full z-0 google-map-tiles"
         zoomControl={false}
+        key={mapCenter.join(',')} // Force remount to recenter when userLocation changes
       >
         <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-          url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+          attribution='&copy; Google Maps'
+          url="https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}"
+          subdomains={['mt0', 'mt1', 'mt2', 'mt3']}
         />
+        
+        {userLocation && (
+          <Marker position={userLocation}>
+            <Popup>You are here</Popup>
+          </Marker>
+        )}
 
         {filteredComplaints.map((complaint) => (
           mapMode === 'markers' ? (
@@ -60,9 +84,9 @@ export default function MapView() {
               center={[complaint.location.lat, complaint.location.lng]}
               radius={8}
               pathOptions={{
-                color: getCategoryColor(complaint.category),
-                fillColor: getCategoryColor(complaint.category),
-                fillOpacity: 0.7,
+                color: getPriorityColor(complaint.priority),
+                fillColor: getPriorityColor(complaint.priority),
+                fillOpacity: 0.8,
                 weight: 2,
               }}
             >
@@ -88,7 +112,7 @@ export default function MapView() {
               radius={20}
               pathOptions={{
                 color: 'transparent',
-                fillColor: getCategoryColor(complaint.category),
+                fillColor: getPriorityColor(complaint.priority),
                 fillOpacity: 0.25,
                 weight: 0,
               }}
@@ -99,34 +123,42 @@ export default function MapView() {
 
       {/* Filter Panel */}
       <motion.div
-        className={`absolute top-4 left-4 z-[1000] transition-all ${showFilters ? 'w-72' : 'w-auto'}`}
-        initial={{ opacity: 0, x: -20 }}
-        animate={{ opacity: 1, x: 0 }}
+        className={`absolute top-6 left-6 z-[1000] transition-all ${showFilters ? 'w-80' : 'w-auto'}`}
+        initial={{ opacity: 0, x: -20, y: -20 }}
+        animate={{ opacity: 1, x: 0, y: 0 }}
+        transition={{ duration: 0.3, ease: "easeOut" }}
       >
         {showFilters ? (
-          <div className="glass-strong rounded-lg p-4 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-display font-semibold text-text flex items-center gap-2">
-                <Filter size={14} className="text-teal" />
-                Filters
+          <div className="glass-strong rounded-xl p-5 space-y-5 border border-white/5 shadow-2xl backdrop-blur-md">
+            <div className="flex items-center justify-between pb-2 border-b border-white/10">
+              <h3 className="text-sm font-display font-bold text-white flex items-center gap-2">
+                <Filter size={16} className="text-teal" />
+                <span className="tracking-wide">Map Filters</span>
               </h3>
-              <button onClick={() => setShowFilters(false)} className="p-1 rounded hover:bg-elevated text-text-muted">
-                <X size={14} />
+              <button 
+                onClick={() => setShowFilters(false)} 
+                className="p-1.5 rounded-md hover:bg-white/10 text-text-muted hover:text-white transition-colors"
+                aria-label="Close filters"
+              >
+                <X size={16} />
               </button>
             </div>
 
             {/* Map mode */}
-            <div>
-              <label className="text-[10px] font-mono text-text-dim uppercase tracking-wider block mb-1.5">View Mode</label>
-              <div className="flex gap-2">
+            <div className="space-y-2">
+              <label className="text-[10px] font-mono text-teal uppercase tracking-widest font-semibold flex items-center gap-1.5">
+                <Layers size={12} />
+                View Mode
+              </label>
+              <div className="flex gap-2 p-1 bg-black/20 rounded-lg border border-white/5">
                 {(['markers', 'heatmap'] as const).map(mode => (
                   <button
                     key={mode}
                     onClick={() => setMapMode(mode)}
-                    className={`flex-1 py-1.5 text-xs font-medium rounded-md transition-all ${
+                    className={`flex-1 py-2 text-xs font-semibold rounded-md transition-all duration-300 ${
                       mapMode === mode
-                        ? 'bg-teal/15 text-teal border border-teal/30'
-                        : 'bg-elevated text-text-muted border border-transparent hover:border-border'
+                        ? 'bg-teal text-black shadow-[0_0_12px_rgba(0,229,160,0.5)] scale-[1.02]'
+                        : 'text-text-muted hover:text-white hover:bg-white/5'
                     }`}
                   >
                     {mode === 'markers' ? '📍 Markers' : '🔥 Heatmap'}
@@ -136,48 +168,58 @@ export default function MapView() {
             </div>
 
             {/* Category */}
-            <div>
-              <label className="text-[10px] font-mono text-text-dim uppercase tracking-wider block mb-1.5">Category</label>
-              <select
-                value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value as any)}
-                className="w-full bg-elevated border border-border rounded-md text-xs text-text px-3 py-2 focus:outline-none focus:border-teal/40"
-              >
-                <option value="All">All Categories</option>
-                {(['Garbage', 'Potholes', 'Water Leakage', 'Streetlights', 'Illegal Parking', 'Road Damage', 'Sewage', 'Public Safety'] as ComplaintCategory[]).map(cat => (
-                  <option key={cat} value={cat}>{cat}</option>
-                ))}
-              </select>
+            <div className="space-y-2">
+              <label className="text-[10px] font-mono text-text-muted uppercase tracking-widest block">Category</label>
+              <div className="relative">
+                <select
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value as any)}
+                  className="w-full appearance-none bg-black/30 border border-white/10 rounded-lg text-sm text-white px-4 py-2.5 focus:outline-none focus:border-teal/50 focus:ring-1 focus:ring-teal/50 transition-all cursor-pointer"
+                >
+                  <option value="All">All Categories</option>
+                  {(['Garbage', 'Potholes', 'Water Leakage', 'Streetlights', 'Illegal Parking', 'Road Damage', 'Sewage', 'Public Safety'] as ComplaintCategory[]).map(cat => (
+                    <option key={cat} value={cat}>{cat}</option>
+                  ))}
+                </select>
+                <div className="absolute inset-y-0 right-0 flex items-center px-3 pointer-events-none text-text-muted">
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
+                </div>
+              </div>
             </div>
 
             {/* Status */}
-            <div>
-              <label className="text-[10px] font-mono text-text-dim uppercase tracking-wider block mb-1.5">Status</label>
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value as any)}
-                className="w-full bg-elevated border border-border rounded-md text-xs text-text px-3 py-2 focus:outline-none focus:border-teal/40"
-              >
-                <option value="All">All Statuses</option>
-                <option value="Submitted">Submitted</option>
-                <option value="Under Review">Under Review</option>
-                <option value="In Progress">In Progress</option>
-                <option value="Resolved">Resolved</option>
-              </select>
+            <div className="space-y-2">
+              <label className="text-[10px] font-mono text-text-muted uppercase tracking-widest block">Status</label>
+              <div className="relative">
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value as any)}
+                  className="w-full appearance-none bg-black/30 border border-white/10 rounded-lg text-sm text-white px-4 py-2.5 focus:outline-none focus:border-teal/50 focus:ring-1 focus:ring-teal/50 transition-all cursor-pointer"
+                >
+                  <option value="All">All Statuses</option>
+                  <option value="Submitted">Submitted</option>
+                  <option value="Under Review">Under Review</option>
+                  <option value="In Progress">In Progress</option>
+                  <option value="Resolved">Resolved</option>
+                </select>
+                <div className="absolute inset-y-0 right-0 flex items-center px-3 pointer-events-none text-text-muted">
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
+                </div>
+              </div>
             </div>
 
             {/* Priority */}
-            <div>
-              <label className="text-[10px] font-mono text-text-dim uppercase tracking-wider block mb-1.5">Priority</label>
-              <div className="flex gap-1">
+            <div className="space-y-2">
+              <label className="text-[10px] font-mono text-text-muted uppercase tracking-widest block">Priority</label>
+              <div className="flex gap-1.5">
                 {(['All', 'Critical', 'High', 'Medium', 'Low'] as const).map(p => (
                   <button
                     key={p}
                     onClick={() => setPriorityFilter(p as any)}
-                    className={`flex-1 py-1.5 text-[10px] font-mono font-bold uppercase rounded transition-all ${
+                    className={`flex-1 py-2 text-[10px] font-bold uppercase rounded-md transition-all duration-200 ${
                       priorityFilter === p
-                        ? 'bg-teal/15 text-teal border border-teal/30'
-                        : 'bg-elevated text-text-dim border border-transparent hover:border-border'
+                        ? 'bg-teal/20 text-teal border border-teal/40 shadow-[0_0_10px_rgba(0,229,160,0.1)] scale-[1.05]'
+                        : 'bg-black/30 text-text-muted border border-white/5 hover:border-white/20 hover:text-white'
                     }`}
                   >
                     {p === 'All' ? 'All' : p[0]}
@@ -187,34 +229,49 @@ export default function MapView() {
             </div>
 
             {/* Stats */}
-            <div className="pt-2 border-t border-border">
+            <div className="pt-4 border-t border-white/10 flex items-center justify-between">
               <p className="text-xs text-text-muted">
-                Showing <span className="text-teal font-mono font-bold">{filteredComplaints.length}</span> of {state.complaints.length} complaints
+                Showing <span className="text-white font-semibold">{filteredComplaints.length}</span> of {state.complaints.length}
               </p>
+              {filteredComplaints.length === 0 && (
+                <span className="text-xs text-amber/80 flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-amber/80 animate-pulse"></span> No matches</span>
+              )}
             </div>
           </div>
         ) : (
           <button
             onClick={() => setShowFilters(true)}
-            className="glass-strong rounded-lg p-3 hover:bg-elevated/50 transition-all"
+            className="glass-strong rounded-xl p-3.5 hover:bg-white/10 hover:shadow-lg transition-all border border-white/10 group"
+            aria-label="Open filters"
           >
-            <Filter size={18} className="text-teal" />
+            <Filter size={20} className="text-teal group-hover:scale-110 transition-transform" />
           </button>
         )}
       </motion.div>
 
       {/* Legend */}
-      <div className="absolute bottom-4 right-4 z-[1000] glass-strong rounded-lg p-3">
-        <p className="text-[10px] font-mono text-text-dim uppercase tracking-wider mb-2">Legend</p>
-        <div className="space-y-1">
-          {(['Garbage', 'Potholes', 'Water Leakage', 'Streetlights', 'Road Damage', 'Sewage'] as ComplaintCategory[]).map(cat => (
-            <div key={cat} className="flex items-center gap-2">
-              <div className="w-2.5 h-2.5 rounded-full" style={{ background: getCategoryColor(cat) }} />
-              <span className="text-[10px] text-text-muted">{cat}</span>
+      <motion.div 
+        className="absolute bottom-6 right-6 z-[1000] glass-strong rounded-xl p-4 border border-white/10 shadow-xl backdrop-blur-md"
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.2 }}
+      >
+        <p className="text-[10px] font-mono text-text-muted uppercase tracking-widest mb-3 border-b border-white/10 pb-2">Priority Legend</p>
+        <div className="space-y-2.5">
+          {(['Critical', 'High', 'Medium', 'Low'] as Priority[]).map(p => (
+            <div key={p} className="flex items-center gap-3">
+              <div 
+                className="w-3 h-3 rounded-full" 
+                style={{ 
+                  background: getPriorityColor(p),
+                  boxShadow: `0 0 10px ${getPriorityColor(p)}90` 
+                }} 
+              />
+              <span className="text-xs font-medium text-white/90">{p}</span>
             </div>
           ))}
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }

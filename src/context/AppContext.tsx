@@ -28,13 +28,7 @@ type AppAction =
   | { type: 'MARK_NOTIFICATION_READ'; payload: string }
   | { type: 'CLEAR_NOTIFICATIONS' };
 
-const initialNotifications: Notification[] = [
-  { id: 'n1', message: 'Your complaint CIV-2026-0001 has been assigned to Waste Management', time: '2 hours ago', read: false, type: 'info' },
-  { id: 'n2', message: 'Complaint CIV-2026-0007 has been resolved!', time: '5 hours ago', read: false, type: 'success' },
-  { id: 'n3', message: 'Critical AQI alert: Okhla Industrial zone at 342', time: '1 hour ago', read: false, type: 'warning' },
-  { id: 'n4', message: 'You earned the "Community Voice" badge! 🎉', time: '1 day ago', read: true, type: 'success' },
-  { id: 'n5', message: 'New complaint near your area: Water pipeline burst', time: '1 day ago', read: true, type: 'info' },
-];
+const initialNotifications: Notification[] = [];
 
 const initialState: AppState = {
   role: 'citizen',
@@ -72,13 +66,18 @@ function appReducer(state: AppState, action: AppAction): AppState {
       };
 
     case 'ADD_COMPLAINT': {
+      const exists = state.complaints.some(c => 
+        (action.payload.id && (c.id === action.payload.id || c.dbId === action.payload.id)) ||
+        (c.title === action.payload.title && c.description === action.payload.description)
+      );
+
       const newComplaint: Complaint = {
         ...action.payload,
-        id: generateComplaintId(),
-        department: categoryDepartments[action.payload.category as ComplaintCategory] || 'General Dept.',
-        estimatedResolution: estimateResolution(action.payload.priority),
-        upvotes: 0,
-        timeline: [
+        id: action.payload.id || generateComplaintId(),
+        department: action.payload.department || categoryDepartments[action.payload.category as ComplaintCategory] || 'General Dept.',
+        estimatedResolution: action.payload.estimatedResolution || estimateResolution(action.payload.priority),
+        upvotes: action.payload.upvotes || 0,
+        timeline: action.payload.timeline || [
           {
             date: new Date().toISOString(),
             status: 'Submitted',
@@ -86,9 +85,10 @@ function appReducer(state: AppState, action: AppAction): AppState {
           },
         ],
       };
+
       return {
         ...state,
-        complaints: [newComplaint, ...state.complaints],
+        complaints: exists ? state.complaints : [newComplaint, ...state.complaints],
         notifications: [
           {
             id: `n-${Date.now()}`,
@@ -107,7 +107,7 @@ function appReducer(state: AppState, action: AppAction): AppState {
       return {
         ...state,
         complaints: state.complaints.map(c =>
-          c.id === id
+          c.id === id || c.dbId === id
             ? {
                 ...c,
                 status,
@@ -124,7 +124,7 @@ function appReducer(state: AppState, action: AppAction): AppState {
       return {
         ...state,
         complaints: state.complaints.map(c =>
-          c.id === id ? { ...c, department } : c
+          c.id === id || c.dbId === id ? { ...c, department } : c
         ),
       };
     }

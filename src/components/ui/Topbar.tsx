@@ -99,7 +99,10 @@ export default function Topbar() {
             </div>
           </div>
           <button
-            onClick={() => navigate('/')}
+            onClick={() => {
+              dispatch({ type: 'TOGGLE_ROLE' });
+              navigate('/dashboard');
+            }}
             className="ml-2 p-2 rounded-md text-text-muted hover:text-danger hover:bg-danger/10 transition-all flex items-center gap-2"
             title="Log out"
           >

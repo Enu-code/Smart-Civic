@@ -2,14 +2,18 @@ import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { UserCircle, Shield } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { useNavigate } from 'react-router-dom';
+import { calculateUserPoints } from '../../utils/helpers';
 import '../../styles/MobileCitizenMenu.css';
 
 export default function MobileCitizenMenu() {
   const [showProfileDropdown, setShowProfileDropdown] = useState(false);
   const { state, dispatch } = useApp();
+  const navigate = useNavigate();
 
   const handleSwitchMode = () => {
     dispatch({ type: 'TOGGLE_ROLE' });
+    navigate('/admin');
     setShowProfileDropdown(false);
   };
 
@@ -61,7 +65,7 @@ export default function MobileCitizenMenu() {
                 </div>
                 <div className="profile-user-details">
                   <p className="profile-user-name">{state.currentUser.name.split(' ')[0]}</p>
-                  <p className="profile-user-points">{state.currentUser.rewardPoints} PTS</p>
+                  <p className="profile-user-points">{calculateUserPoints(state.currentUser.id, state.complaints, state.currentUser.rewardPoints)} PTS</p>
                 </div>
               </div>
 
