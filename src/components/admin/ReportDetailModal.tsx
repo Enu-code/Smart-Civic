@@ -34,9 +34,9 @@ export default function ReportDetailModal({ complaint, onClose, onAssign }: Repo
     return () => window.removeEventListener('keydown', onKey);
   }, [zoom, statusBusy, onClose]);
 
-  const photos = (report.photos?.length ? report.photos : report.imageUrl ? [report.imageUrl] : []).map(resolveMediaUrl).filter(Boolean);
+  const photos = (report.photos?.length ? report.photos : report.image_url || report.image || report.imageUrl ? [report.image_url || report.image || report.imageUrl] : []).map(resolveMediaUrl).filter(Boolean);
   const afterPhoto = resolveMediaUrl(report.afterPhotoUrl);
-  const audioUrl = resolveMediaUrl(report.voiceAudioUrl);
+  const audioUrl = resolveMediaUrl(report.voice_audio || report.voiceAudioUrl);
   const isFinal = FINAL_STATUSES.includes(report.status);
   const hasCoordinates = Number.isFinite(report.location.lat) && Number.isFinite(report.location.lng);
 

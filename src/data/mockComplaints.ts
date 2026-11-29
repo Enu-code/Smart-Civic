@@ -17,8 +17,11 @@ export interface Complaint {
   priority: Priority;
   location: { lat: number; lng: number; address: string };
   imageUrl: string;
+  image?: string;
+  image_url?: string;
   photos?: string[];
   voiceAudioUrl?: string;
+  voice_audio?: string;
   voiceLanguage?: string;
   voiceTranscript?: string;
   damageDetection?: DamageDetection | null;
