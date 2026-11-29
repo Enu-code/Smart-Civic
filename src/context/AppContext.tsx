@@ -1,7 +1,8 @@
 import React, { createContext, useContext, useEffect, useReducer, type ReactNode } from 'react';
 import { type Complaint } from '../data/mockComplaints';
 import { type User } from '../data/mockUsers';
-import { clearAuthTokens, getCurrentUser, hasAuthToken, type AuthUser } from '../api';
+import { clearAuthTokens, getCurrentUser, type AuthUser } from '../api';
+import { supabase } from '../lib/supabase';
 
 interface AppState {
   role: 'citizen' | 'admin' | 'worker';
@@ -82,16 +83,14 @@ const AppContext = createContext<{ state: AppState; dispatch: React.Dispatch<App
 export function AppProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(appReducer, initialState);
   useEffect(() => {
-    if (!hasAuthToken()) {
-      // Remove legacy browser-only sessions; only the backend JWT authenticates.
-      localStorage.removeItem('civicsense_user');
-      dispatch({ type: 'AUTH_READY' });
-      return;
-    }
-    void getCurrentUser().then(user => dispatch({ type: 'SET_AUTH', payload: user })).catch(() => {
-      clearAuthTokens();
-      dispatch({ type: 'CLEAR_AUTH' });
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!data.session) { dispatch({ type: 'AUTH_READY' }); return; }
+      void getCurrentUser().then(user => dispatch({ type: 'SET_AUTH', payload: user })).catch(() => {
+        clearAuthTokens(); dispatch({ type: 'CLEAR_AUTH' });
+      });
     });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => { if (!session) dispatch({ type: 'CLEAR_AUTH' }); });
+    return () => listener.subscription.unsubscribe();
   }, []);
   return <AppContext.Provider value={{ state, dispatch }}>{children}</AppContext.Provider>;
 }
