@@ -27,10 +27,12 @@ export default function VoiceProblemRecorder({
   onAudioChange,
   onTranscript,
   onLanguageChange,
+  onRecordingChange,
 }: {
   onAudioChange: (audio: Blob | null) => void;
   onTranscript: (text: string) => void;
   onLanguageChange: (language: VoiceLanguage) => void;
+  onRecordingChange: (recording: boolean) => void;
 }) {
   const [language, setLanguage] = useState<VoiceLanguage>('en-IN');
   const [recording, setRecording] = useState(false);
@@ -55,7 +57,8 @@ export default function VoiceProblemRecorder({
     try { recognitionRef.current?.stop(); } catch { /* Recognition may already have ended. */ }
     recognitionRef.current = null;
     setRecording(false);
-  }, []);
+    onRecordingChange(false);
+  }, [onRecordingChange]);
 
   useEffect(() => { stopRef.current = stopRecording; }, [stopRecording]);
 
@@ -118,6 +121,7 @@ export default function VoiceProblemRecorder({
       discardRecordingRef.current = false;
       setSeconds(0);
       setRecording(true);
+      onRecordingChange(true);
       setStatus('Recording. Speak clearly; the limit is 1 minute 30 seconds.');
 
       const speechWindow = window as SpeechWindow;
@@ -152,6 +156,7 @@ export default function VoiceProblemRecorder({
     } catch {
       streamRef.current?.getTracks().forEach(track => track.stop());
       streamRef.current = null;
+      onRecordingChange(false);
       setStatus('Microphone access was denied or unavailable. Check browser permissions.');
     }
   }

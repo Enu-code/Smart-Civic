@@ -146,7 +146,7 @@ export default function ReportDetailModal({ complaint, onClose, onAssign }: Repo
               <div className="ops-gallery">
                 {photos.map((photo, index) => (
                   <button key={photo} type="button" onClick={() => setZoom(photo)} aria-label={`Zoom photo ${index + 1}`}>
-                    <img src={photo} alt={`Report photo ${index + 1}`} loading="lazy" />
+                    <img src={photo} alt={`Report photo ${index + 1}`} loading="lazy" onError={() => console.error('[CivicSense media] report photo failed to load:', photo)} />
                     <span className="ops-gallery-tag">Photo {index + 1} · tap to zoom</span>
                   </button>
                 ))}
@@ -155,7 +155,7 @@ export default function ReportDetailModal({ complaint, onClose, onAssign }: Repo
             {afterPhoto && (
               <div className="ops-gallery ops-gallery-after">
                 <button type="button" onClick={() => setZoom(afterPhoto)} aria-label="Zoom worker after photo">
-                  <img src={afterPhoto} alt="Worker completion photo" loading="lazy" />
+                  <img src={afterPhoto} alt="Worker completion photo" loading="lazy" onError={() => console.error('[CivicSense media] completion photo failed to load:', afterPhoto)} />
                   <span className="ops-gallery-tag after">After · worker{report.completedOnTime === true ? ' · on time' : report.completedOnTime === false ? ' · late' : ''}</span>
                 </button>
               </div>
@@ -167,7 +167,7 @@ export default function ReportDetailModal({ complaint, onClose, onAssign }: Repo
             <h4><Mic size={12} style={{ verticalAlign: '-2px', marginRight: 5 }} />Voice recording{report.voiceLanguage ? ` · ${report.voiceLanguage}` : ''}</h4>
             {audioUrl ? (
               <div className="ops-audio-row">
-                <audio controls preload="metadata" src={audioUrl} aria-label="Voice report audio" />
+                <audio controls preload="metadata" src={audioUrl} aria-label="Voice report audio" onError={() => console.error('[CivicSense media] voice recording failed to load:', audioUrl)} />
               </div>
             ) : <p className="ops-detail-note">No voice recording was attached to this report.</p>}
             {report.voiceTranscript && <p className="ops-detail-description"><strong>Transcript:</strong> {report.voiceTranscript}</p>}
