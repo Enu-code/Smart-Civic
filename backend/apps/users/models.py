@@ -13,6 +13,7 @@ class UserRole(models.TextChoices):
     MODERATOR = "MODERATOR", "Moderator"
     AUTHORITY = "AUTHORITY", "Authority"
     SUPER_ADMIN = "SUPER_ADMIN", "Super Admin"
+    WORKER = "WORKER", "Worker"
 
 
 class UserManager(BaseUserManager):
@@ -109,6 +110,70 @@ class User(AbstractBaseUser, PermissionsMixin):
     def is_super_admin(self) -> bool:
         return self.role == UserRole.SUPER_ADMIN
 
+    @property
+    def is_worker(self) -> bool:
+        return self.role == UserRole.WORKER
+
+    @property
+    def is_staff_member(self) -> bool:
+        return self.role in (UserRole.MODERATOR, UserRole.AUTHORITY, UserRole.SUPER_ADMIN, UserRole.WORKER)
+
+
+class WorkerProfile(models.Model):
+    """
+    Operations profile for field workers created by an administrator.
+
+    Rating policy (cumulative points, displayed as ★ score):
+      - On-time completion (approved at/before deadline): +1.0 point
+      - Late completion (approved after deadline):         +0.25 point
+    Workers are sorted by -rating_score, -on_time_completions, active_jobs_count.
+    """
+
+    PROFESSION_CHOICES = [
+        ("Plumber", "Plumber"),
+        ("Electrician", "Electrician"),
+        ("Rajmistri", "Rajmistri (Mason)"),
+        ("Engineer", "Engineer"),
+        ("Sanitation Worker", "Sanitation Worker"),
+        ("Garbage Lead", "Garbage Lead"),
+        ("Road & Pothole Crew", "Road & Pothole Crew"),
+        ("Drainage Crew", "Drainage Crew"),
+        ("Park Caretaker", "Park Caretaker"),
+        ("General Technician", "General Technician"),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="worker_profile")
+    profession = models.CharField(max_length=100, db_index=True)
+    rating_score = models.FloatField(default=0.0)
+    on_time_completions = models.PositiveIntegerField(default=0)
+    total_completed = models.PositiveIntegerField(default=0)
+    is_available = models.BooleanField(default=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "worker_profiles"
+        indexes = [
+            models.Index(fields=["profession", "is_available"]),
+        ]
+
+    def __str__(self):
+        return f"{self.user.get_full_name()} • {self.profession}"
+
+    @property
+    def active_jobs_count(self) -> int:
+        from apps.complaints.models import Complaint, ComplaintStatus
+        return Complaint.objects.filter(
+            assigned_worker=self.user,
+            is_deleted=False,
+            status__in=[
+                ComplaintStatus.ASSIGNED,
+                ComplaintStatus.PROCESSING,
+                ComplaintStatus.PENDING_VERIFICATION,
+            ],
+        ).count()
+
 
 class UserProfile(models.Model):
     """Extended profile information for a User."""
@@ -184,7 +249,7 @@ class LoginActivity(models.Model):
     user = models.ForeignKey(
         User, on_delete=models.CASCADE, related_name="login_activities", null=True, blank=True
     )
-    email_attempted = models.EmailField()
+    email_attempted = models.CharField(max_length=254)
     ip_address = models.GenericIPAddressField(null=True, blank=True)
     user_agent = models.TextField(blank=True)
     status = models.CharField(max_length=10, choices=LoginStatus.choices)

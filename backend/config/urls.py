@@ -10,19 +10,24 @@ from drf_spectacular.views import (
     SpectacularSwaggerView,
     SpectacularRedocView,
 )
+from apps.reports.views import CitizenDashboardSummaryView
 
 api_v1_patterns = [
+    path("dashboard/summary/", CitizenDashboardSummaryView.as_view(), name="citizen-dashboard-summary"),
     # Auth & Users
     path("auth/", include("apps.users.urls")),
+
+    # Staff & Operations (unified login + worker management)
+    path("staff/", include("apps.users.staff_urls")),
+
+    # Worker portal
+    path("worker/", include("apps.complaints.worker_urls")),
 
     # Complaints
     path("complaints/", include("apps.complaints.urls")),
 
     # Maps & Geo
     path("map/", include("apps.maps.urls")),
-
-    # Air Quality
-    path("aqi/", include("apps.air_quality.urls")),
 
     # Analytics
     path("analytics/", include("apps.analytics.urls")),

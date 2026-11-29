@@ -10,17 +10,22 @@ import environ
 
 # ─── Paths ─────────────────────────────────────────────────────────────────────
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
+LOG_DIR = BASE_DIR / "logs"
+LOG_DIR.mkdir(parents=True, exist_ok=True)
 
 # ─── Environment ───────────────────────────────────────────────────────────────
 env = environ.Env(
-    DEBUG=(bool, False),
+    DEBUG=(bool, os.environ.get("DJANGO_SETTINGS_MODULE", "config.settings.development").endswith(".development")),
     ALLOWED_HOSTS=(list, ["localhost", "127.0.0.1"]),
 )
 environ.Env.read_env(BASE_DIR / ".env")
+IS_DEVELOPMENT = os.environ.get("DJANGO_SETTINGS_MODULE", "config.settings.development").endswith(".development")
 
 # ─── Security ──────────────────────────────────────────────────────────────────
-SECRET_KEY = env("SECRET_KEY")
-DEBUG = env("DEBUG")
+SECRET_KEY = env("SECRET_KEY", default="civicsense-insecure-local-development-only" if IS_DEVELOPMENT else "")
+if not SECRET_KEY:
+    raise RuntimeError("SECRET_KEY must be configured outside local development.")
+DEBUG = env("DEBUG", default=IS_DEVELOPMENT)
 ALLOWED_HOSTS = env("ALLOWED_HOSTS")
 
 # ─── Application Definition ────────────────────────────────────────────────────
@@ -51,7 +56,6 @@ LOCAL_APPS = [
     "apps.users",
     "apps.complaints",
     "apps.maps",
-    "apps.air_quality",
     "apps.analytics",
     "apps.ai",
     "apps.notifications",
@@ -100,9 +104,12 @@ WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
 # ─── Database ──────────────────────────────────────────────────────────────────
-DATABASES = {
-    "default": env.db("DATABASE_URL"),
-}
+DATABASE_URL = env("DATABASE_URL", default="")
+if not DATABASE_URL and IS_DEVELOPMENT:
+    DATABASE_URL = f"sqlite:///{BASE_DIR / 'db.sqlite3'}"
+if not DATABASE_URL:
+    raise RuntimeError("DATABASE_URL must be configured outside local development.")
+DATABASES = {"default": env.db("DATABASE_URL", default=DATABASE_URL)}
 DATABASES["default"]["ATOMIC_REQUESTS"] = True
 DATABASES["default"]["CONN_MAX_AGE"] = 60
 
@@ -186,7 +193,9 @@ SIMPLE_JWT = {
 }
 
 # ─── CORS ──────────────────────────────────────────────────────────────────────
-CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=["http://localhost:5173"])
+CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=[
+    "http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:5174",
+])
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOW_HEADERS = [
     "accept",
@@ -311,7 +320,7 @@ LOGGING = {
         },
         "file": {
             "class": "logging.handlers.RotatingFileHandler",
-            "filename": BASE_DIR / "logs" / "smartsphere.log",
+            "filename": LOG_DIR / "smartsphere.log",
             "maxBytes": 10 * 1024 * 1024,  # 10 MB
             "backupCount": 5,
             "formatter": "verbose",
@@ -337,8 +346,14 @@ LOGGING = {
 # ─── App-specific Settings ─────────────────────────────────────────────────────
 OTP_VALIDITY_SECONDS = env.int("OTP_VALIDITY_SECONDS", default=300)
 FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:5173")
-AQI_API_KEY = env("AQI_API_KEY", default="")
-AQI_API_BASE_URL = env("AQI_API_BASE_URL", default="https://api.openweathermap.org/data/2.5/air_pollution")
+
+# ─── Roboflow road-damage detection ────────────────────────────────────────────
+ROBOFLOW_API_KEY = env("ROBOFLOW_API_KEY", default="")
+ROBOFLOW_WORKSPACE = env("ROBOFLOW_WORKSPACE", default="sayantika-das")
+ROBOFLOW_WORKFLOW_ID = env(
+    "ROBOFLOW_WORKFLOW_ID",
+    default="road-damage-detection-hsigz-2-rfdetr-small-t1-vroad-damage-detection-hsigz-2-rfdetr-small-t1-logic",
+)
 
 # ─── Sentry ────────────────────────────────────────────────────────────────────
 SENTRY_DSN = env("SENTRY_DSN", default="")

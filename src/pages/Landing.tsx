@@ -1,8 +1,8 @@
 import { motion } from 'framer-motion';
-import { Link, useNavigate, Navigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import {
-  FileWarning, BarChart3, Wind, Trophy, MapPin,
-  ArrowRight, Zap, Brain, ShieldCheck, TrendingUp,
+  FileWarning, BarChart3, MapPin,
+  ArrowRight, Zap, Brain, ShieldCheck,
   Trash2, Construction, Droplets, Lightbulb, ChevronRight
 } from 'lucide-react';
 import AnimatedCounter from '../components/ui/AnimatedCounter';
@@ -22,20 +22,6 @@ const features = [
     description: 'Real-time dashboards with heatmaps, predictive analytics, and performance tracking.',
     color: '#3b82f6',
     link: '/admin',
-  },
-  {
-    icon: Wind,
-    title: 'AQI Monitoring',
-    description: 'Live air quality tracking, pollutant breakdowns, health advisories, and 7-day forecasts.',
-    color: '#f5a623',
-    link: '/aqi',
-  },
-  {
-    icon: Trophy,
-    title: 'Gamification',
-    description: 'Reward points, badges, leaderboards, and Green Citizen awards to drive engagement.',
-    color: '#a78bfa',
-    link: '/leaderboard',
   },
 ];
 
@@ -71,7 +57,6 @@ const itemVariants = {
 
 export default function Landing() {
   const { state } = useApp();
-  const navigate = useNavigate();
 
   // Mobile App Bypass: Citizens go straight to dashboard
   if (state.role === 'citizen') {
@@ -114,20 +99,6 @@ export default function Landing() {
             <span className="text-[10px] font-mono text-teal">RESOLVED</span>
           </div>
           <p className="text-xs text-text-muted">Sewage overflow in Munirka fixed ✓</p>
-        </motion.div>
-
-        <motion.div
-          className="absolute bottom-[20%] left-[12%] glass rounded-lg p-3 max-w-[200px] hidden lg:block"
-          style={{ animationDelay: '4s' }}
-          initial={{ opacity: 0, x: -40 }}
-          animate={{ opacity: 0.5, x: 0 }}
-          transition={{ delay: 1.8, duration: 1 }}
-        >
-          <div className="flex items-center gap-2 mb-1">
-            <span className="w-2 h-2 rounded-full bg-amber" />
-            <span className="text-[10px] font-mono text-amber">AQI 287</span>
-          </div>
-          <p className="text-xs text-text-muted">Anand Vihar — Poor air quality alert</p>
         </motion.div>
 
         {/* Hero content */}
@@ -200,7 +171,7 @@ export default function Landing() {
             whileInView="visible"
             viewport={{ once: true }}
           >
-            {stats.map((stat, i) => (
+            {stats.map((stat) => (
               <motion.div key={stat.label} variants={itemVariants} className="text-center">
                 <div className="text-3xl md:text-4xl font-display font-extrabold text-teal mb-1">
                   <AnimatedCounter end={stat.value} suffix={stat.suffix} />

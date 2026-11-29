@@ -49,6 +49,17 @@ class IsSuperAdmin(BasePermission):
         )
 
 
+class IsWorker(BasePermission):
+    """Allows access to field workers (role=WORKER)."""
+
+    def has_permission(self, request, view):
+        return (
+            request.user
+            and request.user.is_authenticated
+            and request.user.role == "WORKER"
+        )
+
+
 class IsOwnerOrAuthority(BasePermission):
     """
     Object-level permission: allows access if the user owns the object

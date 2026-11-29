@@ -1,0 +1,43 @@
+/* Citizen notification bell + drawer — inherits --cs-* tokens from the citizen shell. */
+.citizen-notif-wrap { position: relative; }
+.citizen-notif-bell { position: relative; }
+.citizen-notif-badge {
+  position: absolute; top: -4px; right: -4px; min-width: 17px; height: 17px; padding: 0 4px;
+  display: grid; place-items: center; border-radius: 99px; background: #b46617; color: #fff;
+  font-size: .58rem; font-weight: 900; box-shadow: 0 2px 6px rgba(12, 59, 46, .3);
+}
+.citizen-notif-scrim { position: fixed; inset: 0; z-index: 70; background: rgba(7, 26, 20, .42); }
+.citizen-notif-drawer {
+  position: fixed; z-index: 80; top: 64px; right: max(10px, calc(50vw - 215px)); width: min(370px, calc(100vw - 20px));
+  max-height: min(70dvh, 560px); display: flex; flex-direction: column;
+  border: 1px solid var(--cs-border); border-radius: 18px; background: var(--cs-card);
+  box-shadow: 0 24px 60px var(--cs-shadow); overflow: hidden;
+}
+.citizen-notif-drawer header {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 13px 14px; border-bottom: 1px solid var(--cs-border);
+}
+.citizen-notif-drawer header p { margin: 0; font-size: .56rem; font-weight: 900; letter-spacing: .14em; color: var(--cs-sage); }
+.citizen-notif-drawer header h2 { margin: 1px 0 0; font-size: .92rem; color: var(--cs-text); }
+.citizen-notif-drawer-actions { display: flex; align-items: center; gap: 6px; }
+.citizen-notif-drawer-actions button {
+  display: inline-flex; align-items: center; gap: 5px; padding: 6px 9px; border: 1px solid var(--cs-border);
+  border-radius: 9px; background: var(--cs-mint); color: var(--cs-text); font: 750 .64rem inherit; cursor: pointer;
+}
+.citizen-notif-drawer-actions .citizen-notif-close { padding: 6px; background: transparent; }
+.citizen-notif-list { overflow-y: auto; padding: 9px; display: grid; gap: 7px; }
+.citizen-notif-empty { display: grid; place-items: center; gap: 8px; padding: 26px 14px; text-align: center; color: var(--cs-muted); font-size: .72rem; }
+.citizen-notif-card {
+  position: relative; display: flex; gap: 10px; width: 100%; padding: 11px 12px; text-align: left;
+  border: 1px solid var(--cs-border); border-radius: 13px; background: var(--cs-canvas);
+  font: inherit; color: var(--cs-text); cursor: pointer; transition: background .18s, border-color .18s;
+}
+.citizen-notif-card.unread { background: var(--cs-mint); border-color: rgba(255, 186, 0, .55); }
+.citizen-notif-card:hover { border-color: var(--cs-sage); }
+.citizen-notif-icon { flex-shrink: 0; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 10px; background: #ecf8ee; color: #0c3b2e; }
+.theme-dark .citizen-notif-icon { background: #173c2e; color: #ffba00; }
+.citizen-notif-copy { display: grid; gap: 2px; min-width: 0; }
+.citizen-notif-copy strong { font-size: .74rem; }
+.citizen-notif-copy span { color: var(--cs-muted); font-size: .68rem; line-height: 1.4; overflow-wrap: anywhere; }
+.citizen-notif-copy time { color: var(--cs-sage); font-size: .6rem; font-weight: 750; }
+.citizen-notif-dot { position: absolute; top: 10px; right: 10px; width: 8px; height: 8px; border-radius: 99px; background: #ffba00; box-shadow: 0 0 0 3px rgba(255, 186, 0, .22); }

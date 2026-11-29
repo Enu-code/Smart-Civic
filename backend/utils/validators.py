@@ -41,10 +41,15 @@ def validate_image_file(value):
         raise ValidationError(f"Image file too large. Maximum size: {max_size_mb} MB.")
 
 
-def validate_aqi_value(value: float):
-    """Validate AQI is within valid range (0–500)."""
-    if not (0 <= value <= 500):
-        raise ValidationError(f"AQI value {value} is out of valid range (0–500).")
+def validate_voice_audio(value):
+    """Accept common browser recorder formats while enforcing a bounded upload."""
+    import os
+    allowed_extensions = {".webm", ".ogg", ".mp4", ".m4a", ".wav", ".mp3"}
+    extension = os.path.splitext(value.name)[1].lower()
+    if extension not in allowed_extensions:
+        raise ValidationError("Unsupported voice recording format.")
+    if value.size > 20 * 1024 * 1024:
+        raise ValidationError("Voice recording is too large (maximum 20 MB).")
 
 
 def validate_severity(value: int):

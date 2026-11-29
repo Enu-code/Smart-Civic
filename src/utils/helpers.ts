@@ -1,4 +1,4 @@
-import type { Priority, ComplaintStatus, ComplaintCategory, Complaint } from '../data/mockComplaints';
+import type { Priority, ComplaintStatus, ComplaintCategory } from '../data/mockComplaints';
 
 export function formatDate(dateStr: string): string {
   const date = new Date(dateStr);
@@ -34,22 +34,24 @@ export function timeAgo(dateStr: string): string {
 
 export function getPriorityColor(priority: Priority): string {
   switch (priority) {
-    case 'Critical': return '#ff4757';
-    case 'High': return '#f5a623';
-    case 'Medium': return '#3b82f6';
-    case 'Low': return '#00e5a0';
-    default: return '#8b949e';
+    case 'Critical': return '#b34332';
+    case 'High': return '#b46617';
+    case 'Medium': return '#2878d0';
+    case 'Low': return '#6d9773';
+    default: return '#587268';
   }
 }
 
 export function getStatusColor(status: ComplaintStatus): string {
   switch (status) {
-    case 'Submitted': return '#8b949e';
-    case 'Under Review': return '#f5a623';
-    case 'In Progress': return '#3b82f6';
-    case 'Resolved': return '#00e5a0';
-    case 'Rejected': return '#ff4757';
-    default: return '#8b949e';
+    case 'Pending': return '#b46617';
+    case 'Submitted': return '#6d9773';
+    case 'Under Review': return '#b46617';
+    case 'In Progress': return '#2878d0';
+    case 'Pending Verification': return '#c79100';
+    case 'Resolved': return '#0c3b2e';
+    case 'Rejected': return '#b34332';
+    default: return '#587268';
   }
 }
 
@@ -71,56 +73,3 @@ export function cn(...classes: (string | boolean | undefined | null)[]): string 
   return classes.filter(Boolean).join(' ');
 }
 
-// Calculate points for a single complaint based on criteria
-export function calculateComplaintPoints(complaint: Complaint): number {
-  let points = 0;
-
-  // 1. Priority Points
-  switch (complaint.priority) {
-    case 'Low': points += 10; break;
-    case 'Medium': points += 20; break;
-    case 'High': points += 40; break;
-    case 'Critical': points += 60; break;
-  }
-
-  // 2. Detail description
-  if (complaint.description && complaint.description.trim().length >= 50) {
-    points += 15;
-  }
-
-  // 3. Proper Category
-  if (complaint.category && complaint.category !== 'Other / Unknown') {
-    points += 5;
-  }
-
-  return points;
-}
-
-// Calculate total points for a user, including base points and same-day frequency bonus
-export function calculateUserPoints(userId: string, complaints: Complaint[], basePoints: number = 0): number {
-  const userComplaints = complaints.filter(c => c.citizenId === userId);
-  
-  if (userComplaints.length === 0) {
-    return basePoints;
-  }
-
-  let totalDynamicPoints = 0;
-  const submissionsPerDay: Record<string, number> = {};
-
-  userComplaints.forEach(complaint => {
-    // Base points for this complaint
-    totalDynamicPoints += calculateComplaintPoints(complaint);
-
-    // Date frequency calculation
-    const dateStr = new Date(complaint.createdAt).toISOString().split('T')[0];
-    if (!submissionsPerDay[dateStr]) {
-      submissionsPerDay[dateStr] = 1;
-    } else {
-      submissionsPerDay[dateStr]++;
-      // Frequency bonus: +5 for 2nd ticket, +10 for 3rd, +15 for 4th, etc.
-      totalDynamicPoints += (submissionsPerDay[dateStr] - 1) * 5;
-    }
-  });
-
-  return basePoints + totalDynamicPoints;
-}

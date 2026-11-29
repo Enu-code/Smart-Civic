@@ -56,7 +56,9 @@
    Base Styles
    ═══════════════════════════════════════════ */
 
-* {
+*,
+*::before,
+*::after {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
@@ -245,8 +247,12 @@ code, pre, .mono {
 }
 
 @keyframes grid-scroll {
-  0% { background-position: 0 0; }
-  100% { background-position: 40px 40px; }
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(40px, 40px, 0); }
+}
+/* Overscan by one 40px tile so the transform loop stays seamless. */
+.animate-grid-scroll {
+  inset: -40px;
 }
 
 @keyframes scan-line {
@@ -337,3 +343,22 @@ code, pre, .mono {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+/* Lightweight fallback shown only while a lazy route chunk is loading. */
+.route-loading{min-height:100dvh;display:grid;place-items:center;background:#fafbf9;color:#0c3b2e;font:700 .9rem/1 system-ui,sans-serif}
+
+/* Zero-layout-shift route fallback + recoverable route error card */
+.route-skeleton{min-height:200px;display:flex;align-items:center;justify-content:center;gap:10px;color:#587268;font:700 .8rem/1 'Hanken Grotesk',system-ui,sans-serif}
+.route-skeleton-pulse{width:18px;height:18px;border-radius:99px;border:2px solid rgba(109,151,115,.35);border-top-color:#ffba00;animation:route-spin .8s linear infinite}
+@keyframes route-spin{to{transform:rotate(360deg)}}
+.route-error{min-height:260px;display:grid;place-items:center;gap:10px;padding:32px 20px;text-align:center;color:#0c3b2e}
+.route-error h2{margin:0;font-size:1.05rem;letter-spacing:-.02em}
+.route-error p{margin:0;max-width:380px;color:#587268;font-size:.82rem;line-height:1.5}
+.route-error div{display:flex;gap:8px;margin-top:6px}
+.route-error button{min-height:42px;padding:0 16px;border:1px solid rgba(12,59,46,.2);border-radius:11px;background:#fff;color:#0c3b2e;font:750 .8rem inherit;cursor:pointer;transition:background .18s cubic-bezier(.22,1,.36,1),transform .18s cubic-bezier(.22,1,.36,1)}
+.route-error button:first-child{background:#ffba00;border-color:#ffba00}
+.route-error button:hover{transform:translate3d(0,-1px,0)}
+.theme-dark .route-error,.dark .route-error{color:#f4f9f5}
+.theme-dark .route-error p,.dark .route-error p{color:#9bb8a6}
+.theme-dark .route-error button,.dark .route-error button{background:#0e2920;color:#f4f9f5;border-color:rgba(109,151,115,.3)}
+.theme-dark .route-error button:first-child,.dark .route-error button:first-child{background:#ffba00;color:#0c3b2e;border-color:#ffba00}
+@media (prefers-reduced-motion: reduce){.route-skeleton-pulse{animation-duration:.01ms}}

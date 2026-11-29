@@ -1,523 +1,255 @@
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Camera, CheckCircle2, ChevronDown, ChevronUp, Crosshair, Loader2, MapPin, Mic, Navigation, ScanLine, Send, X } from 'lucide-react';
+import type { ComplaintCategory, DamageDetection, Priority } from '../data/mockComplaints';
+import { categoryDepartments } from '../data/mockComplaints';
 import { useApp } from '../context/AppContext';
-import { useNavigate } from 'react-router-dom';
-import { Upload, X, Loader2, ChevronDown, Navigation, Camera, MapPin } from 'lucide-react';
-import { MapContainer, TileLayer, Marker, CircleMarker, useMapEvents, useMap } from 'react-leaflet';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
-import { getCategoryColor } from '../utils/helpers';
-
-// Fix default marker icon
-import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
-import markerIcon from 'leaflet/dist/images/marker-icon.png';
-import markerShadow from 'leaflet/dist/images/marker-shadow.png';
-
-delete (L.Icon.Default.prototype as any)._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: markerIcon2x,
-  iconUrl: markerIcon,
-  shadowUrl: markerShadow,
-});
-import type { ComplaintCategory, Priority } from '../data/mockComplaints';
-import { ApiService } from '../api';
+import { submitComplaintReport } from '../services/adminComplaintBackend';
+import { detectRoadDamage } from '../services/damageDetection';
+import VoiceProblemRecorder from '../components/ui/VoiceProblemRecorder';
 import '../styles/ReportComplaint.css';
 
-const categories: ComplaintCategory[] = [
-  'Plastic Waste', 'Organic Waste', 'Paper Waste', 'Glass Waste',
-  'Metal Waste', 'Construction Waste', 'E-Waste', 'Biomedical Waste',
-  'Hazardous Waste', 'Mixed Waste', 'Green Waste', 'Other / Unknown'
-];
+const categories: ComplaintCategory[] = ['Garbage', 'Potholes', 'Water Leakage', 'Streetlights', 'Sewage', 'Public Safety', 'Other / Unknown'];
+type FormState = { site: string; lat: number | null; lng: number | null; category: ComplaintCategory | ''; description: string; priority: Priority };
+const sheetEase = [0.22, 1, 0.36, 1] as const;
+const ReportLocationMap = lazy(() => import('../components/ReportLocationMap'));
 
-function MapUpdater({ lat, lng }: { lat: number, lng: number }) {
-  const map = useMap();
-  
-  useEffect(() => {
-    map.setView([lat, lng]);
-  }, [lat, lng, map]);
-  
-  useEffect(() => {
-    // Fix leafet grey tile issue on conditional render
-    const timer = setTimeout(() => {
-      map.invalidateSize();
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [map]);
-  
-  return null;
-}
-
-function LocationPickerEvents({ setForm, setIsDetecting }: any) {
-  useMapEvents({
-    async click(e) {
-      const lat = e.latlng.lat;
-      const lng = e.latlng.lng;
-      setForm((prev: any) => ({ ...prev, lat, lng }));
-      
-      try {
-        setIsDetecting(true);
-        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`);
-        const data = await res.json();
-        if (data && data.display_name) {
-          // Keep it short, just first 3 parts
-          const shortAddress = data.display_name.split(',').slice(0, 3).join(',');
-          setForm((prev: any) => ({ ...prev, site: shortAddress, lat, lng }));
-        }
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setIsDetecting(false);
-      }
-    },
-  });
-  return null;
+async function addressFor(lat: number, lng: number) {
+  try {
+    const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`);
+    if (!response.ok) throw new Error('Reverse geocoding failed');
+    const data = await response.json() as { display_name?: string };
+    return data.display_name || `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+  } catch { return `${lat.toFixed(5)}, ${lng.toFixed(5)}`; }
 }
 
 export default function ReportComplaint() {
-  const { dispatch, state } = useApp();
-  const navigate = useNavigate();
-
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isDetecting, setIsDetecting] = useState(false);
-  const [isCategoryOpen, setIsCategoryOpen] = useState(false);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const [fileName, setFileName] = useState<string | null>(null);
-
-  const [form, setForm] = useState({
-    site: '',
-    lat: 28.6139,
-    lng: 77.2090,
-    category: '' as ComplaintCategory | '',
-    description: '',
-    phone: '',
-    priority: 'Low' as Priority,
-  });
-
-  const [showMap, setShowMap] = useState(false);
-
-  const [isCameraOpen, setIsCameraOpen] = useState(false);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-
-  // Cleanup camera stream on unmount
+  const { state, dispatch } = useApp();
+  const [form, setForm] = useState<FormState>({ site: '', lat: null, lng: null, category: '', description: '', priority: 'Medium' });
+  const [showMap, setShowMap] = useState(false); const [isLocating, setIsLocating] = useState(false); const [isSubmitting, setIsSubmitting] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [success, setSuccess] = useState(''); const [cameraOpen, setCameraOpen] = useState(false); const [cameraStream, setCameraStream] = useState<MediaStream | null>(null); const [cameraStatus, setCameraStatus] = useState('Starting camera…'); const [photos, setPhotos] = useState<string[]>([]);
+  const [error, setError] = useState(''); const [cameraError, setCameraError] = useState(''); const [flash, setFlash] = useState(false);
+  const [voiceAudio, setVoiceAudio] = useState<Blob | null>(null);
+  const [voiceLanguage, setVoiceLanguage] = useState('en-IN');
+  const [voiceTranscript, setVoiceTranscript] = useState('');
+  const [voiceRecorderKey, setVoiceRecorderKey] = useState(0);
+  const [damageDetection, setDamageDetection] = useState<DamageDetection | null>(null);
+  const [scanningDamage, setScanningDamage] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null); const streamRef = useRef<MediaStream | null>(null);
+  const voiceTranscriptRef = useRef('');
   useEffect(() => {
+    if (!cameraOpen || !cameraStream) return;
+    const video = videoRef.current;
+    if (!video) return;
+    video.srcObject = cameraStream;
+    const onReady = () => setCameraStatus(video.videoWidth > 0 ? 'Camera ready' : 'Waiting for camera video…');
+    const onEnded = () => setCameraStatus('Camera stream ended. Retry to reconnect.');
+    cameraStream.getVideoTracks().forEach(track => track.addEventListener('ended', onEnded));
+    video.addEventListener('loadedmetadata', onReady);
+    void video.play().then(onReady).catch(() => setCameraStatus('Camera is open. Tap Retry if the preview stays blank.'));
+    if (video.videoWidth > 0) onReady();
     return () => {
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach(track => track.stop());
-      }
+      video.removeEventListener('loadedmetadata', onReady);
+      cameraStream.getVideoTracks().forEach(track => track.removeEventListener('ended', onEnded));
+      if (video.srcObject === cameraStream) video.srcObject = null;
     };
+  }, [cameraOpen, cameraStream]);
+  useEffect(() => () => streamRef.current?.getTracks().forEach(track => track.stop()), []);
+  useEffect(() => {
+    if (!confirmOpen) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !isSubmitting) setConfirmOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [confirmOpen, isSubmitting]);
+  const locate = useCallback(() => {
+    if (!navigator.geolocation) { setError('Location is not supported by this browser.'); return; }
+    setIsLocating(true); setError('');
+    navigator.geolocation.getCurrentPosition(position => {
+      const { latitude: lat, longitude: lng } = position.coords;
+      setForm(previous => ({ ...previous, lat, lng, site: `${lat.toFixed(5)}, ${lng.toFixed(5)}` }));
+      setIsLocating(false);
+      void addressFor(lat, lng).then(address => setForm(previous => previous.lat === lat && previous.lng === lng ? { ...previous, site: address } : previous));
+    }, () => { setIsLocating(false); setError('Allow location access, then tap Refresh live location.'); }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
   }, []);
-
-  const handleImageUpload = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setFileName(file.name);
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        setImagePreview(ev.target?.result as string);
-      };
-      reader.readAsDataURL(file);
-    }
-  }, []);
-
-  const clearImage = () => {
-    setImagePreview(null);
-    setFileName(null);
-  };
-
-  const startCamera = async () => {
+  useEffect(() => {
+    const timer = window.setTimeout(locate, 0);
+    return () => window.clearTimeout(timer);
+  }, [locate]);
+  async function openCamera() {
+    setCameraError('');
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-      streamRef.current = stream;
-      setIsCameraOpen(true);
-      // Need a small timeout to let React render the video element before assigning the stream
-      setTimeout(() => {
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          videoRef.current.play().catch(e => console.error('Video play error:', e));
-        }
-      }, 100);
-    } catch (err) {
-      console.error('Error accessing camera:', err);
-      alert('Could not access camera. Please ensure permissions are granted.');
-    }
-  };
-
-  const stopCamera = () => {
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach(track => track.stop());
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error('Live camera is unavailable. Open this app over HTTPS on a device with a camera.');
+      streamRef.current?.getTracks().forEach(track => track.stop());
       streamRef.current = null;
+      setCameraStream(null);
+      let stream: MediaStream;
+      try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }); }
+      catch { stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); }
+      streamRef.current = stream; setCameraStream(stream); setCameraStatus('Starting camera…'); setCameraOpen(true);
+    } catch (cause) { setCameraError(cause instanceof Error ? cause.message : 'Could not open the live camera. Check camera permission.'); }
+  }
+  function closeCamera() { streamRef.current?.getTracks().forEach(track => track.stop()); streamRef.current = null; setCameraStream(null); setCameraOpen(false); }
+  function capturePhoto() {
+    const video = videoRef.current; if (!video || photos.length >= 2) return;
+    if (!video.videoWidth || !video.videoHeight || streamRef.current?.getVideoTracks().every(track => track.readyState === 'ended')) { setCameraStatus('No live video available. Retry the camera before capturing.'); return; }
+    const scale = Math.min(1, 960 / Math.max(video.videoWidth, video.videoHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+    canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+    const context = canvas.getContext('2d'); if (!context) return;
+    context.drawImage(video, 0, 0, canvas.width, canvas.height); const stamp = new Date().toLocaleString();
+    const barHeight = Math.max(26, Math.round(canvas.height * .06));
+    context.fillStyle = 'rgba(7,30,24,.72)'; context.fillRect(0, canvas.height - barHeight, canvas.width, barHeight);
+    context.fillStyle = '#fff'; context.font = `${Math.max(12, Math.round(canvas.width / 42))}px sans-serif`; context.fillText(stamp, 12, canvas.height - Math.round(barHeight / 3));
+    const dataUrl = canvas.toDataURL('image/jpeg', .72);
+    setPhotos(current => [...current, dataUrl]); setFlash(true); window.setTimeout(() => setFlash(false), 180); closeCamera();
+    void runDamageDetection(dataUrl);
+  }
+  async function runDamageDetection(photo: string) {
+    setScanningDamage(true);
+    const result = await detectRoadDamage(photo);
+    setScanningDamage(false);
+    setDamageDetection(result);
+    if (result?.detected) setForm(previous => previous.category ? previous : { ...previous, category: 'Potholes' });
+  }
+  function updateVoiceTranscript(chunk: string) {
+    if (!chunk) {
+      const previous = voiceTranscriptRef.current;
+      voiceTranscriptRef.current = '';
+      setVoiceTranscript('');
+      if (previous) setForm(current => ({ ...current, description: current.description.endsWith(previous) ? current.description.slice(0, -previous.length).trimEnd() : current.description }));
+      return;
     }
-    setIsCameraOpen(false);
-  };
-
-  const capturePhoto = () => {
-    if (videoRef.current) {
-      const canvas = document.createElement('canvas');
-      canvas.width = videoRef.current.videoWidth;
-      canvas.height = videoRef.current.videoHeight;
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        ctx.drawImage(videoRef.current, 0, 0);
-        const dataUrl = canvas.toDataURL('image/jpeg');
-        setImagePreview(dataUrl);
-        setFileName('camera-capture.jpg');
-        stopCamera();
-      }
-    }
-  };
-
-  const handleAutoDetect = () => {
-    setIsDetecting(true);
-    if ('geolocation' in navigator) {
-      navigator.geolocation.getCurrentPosition(async (position) => {
-        const { latitude, longitude } = position.coords;
-        setForm(prev => ({ ...prev, lat: latitude, lng: longitude }));
-        setShowMap(true);
-        
-        try {
-          const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`);
-          const data = await res.json();
-          if (data && data.display_name) {
-            const shortAddress = data.display_name.split(',').slice(0, 3).join(',');
-            setForm(prev => ({ ...prev, site: shortAddress, lat: latitude, lng: longitude }));
-          }
-        } catch (err) {
-          console.error(err);
-        } finally {
-          setIsDetecting(false);
-        }
-      }, (error) => {
-        console.error(error);
-        alert('Could not access location. Please enable location services.');
-        setIsDetecting(false);
-      });
-    } else {
-      alert('Geolocation is not supported by your browser');
-      setIsDetecting(false);
-    }
-  };
-
-  const handleShowMap = () => {
-    if (!showMap) {
-      setShowMap(true);
-      // Wait for map to render before blocking thread with confirm
-      setTimeout(() => {
-        const wantLocation = window.confirm("Collect current location?");
-        if (wantLocation) {
-          handleAutoDetect();
-        }
-      }, 50);
-    } else {
-      setShowMap(false);
-    }
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!form.category) return;
-    setIsSubmitting(true);
-
-    const fallbackPayload = {
-      title: `${form.category} issue at ${form.site || 'Site'}`,
-      description: form.description || `Issue reported by citizen. Phone: ${form.phone}`,
-      category: form.category,
-      priority: form.priority,
-      location: {
-        lat: form.lat,
-        lng: form.lng,
-        address: form.site || 'Main Campus'
-      },
-      imageUrl: imagePreview || '',
+    voiceTranscriptRef.current = [voiceTranscriptRef.current, chunk].filter(Boolean).join(' ').trim();
+    setVoiceTranscript(voiceTranscriptRef.current);
+    setForm(current => ({ ...current, description: [current.description, chunk].filter(Boolean).join(' ').trim() }));
+  }
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setError('');
+    if (!form.category) return setError('Choose an issue category.');
+    if (!form.description.trim()) return setError('Describe the issue before submitting.');
+    if (form.lat === null || form.lng === null || !form.site.trim()) return setError('Add a location using live GPS or the map.');
+    const citizen = state.currentUser;
+    if (!citizen || citizen.role !== 'citizen') return setError('Sign in with a citizen account before submitting a report.');
+    setConfirmOpen(true);
+  }
+  function closeConfirm() { if (!isSubmitting) setConfirmOpen(false); }
+  async function confirmSubmit() {
+    const citizen = state.currentUser;
+    const category = form.category;
+    if (!citizen || citizen.role !== 'citizen' || form.lat === null || form.lng === null || !category) { setConfirmOpen(false); return setError('Sign in with a citizen account and add a location before submitting.'); }
+    const snapshot = {
+      title: `${category} issue`, description: form.description.trim(), category, priority: form.priority,
+      location: { lat: form.lat, lng: form.lng, address: form.site },
+      photos: [...photos], voiceAudio, voiceLanguage: voiceAudio ? voiceLanguage : '', voiceTranscript, damageDetection,
     };
-
+    const session = { name: citizen.name, phone: citizen.phone || '', role: 'user' as const, loggedInAt: '' };
+    const tempId = `LOCAL-${Date.now()}`;
+    const now = new Date().toISOString();
+    const optimisticAudio = snapshot.voiceAudio ? URL.createObjectURL(snapshot.voiceAudio) : '';
+    dispatch({ type: 'ADD_COMPLAINT', payload: {
+      id: tempId, title: snapshot.title, description: snapshot.description, category, status: 'Submitted', priority: snapshot.priority,
+      location: snapshot.location, imageUrl: snapshot.photos[0] || '', photos: snapshot.photos,
+      voiceAudioUrl: optimisticAudio, voiceLanguage: snapshot.voiceLanguage, voiceTranscript: snapshot.voiceTranscript,
+      damageDetection: snapshot.damageDetection,
+      citizenId: citizen.id, citizenName: citizen.name, citizenPhone: citizen.phone || undefined,
+      department: categoryDepartments[category], createdAt: now, updatedAt: now, estimatedResolution: '', upvotes: 0, timeline: [],
+    } });
+    setConfirmOpen(false); setIsSubmitting(false); setError('');
+    setSuccess('Report submitted — syncing with the civic server…');
+    setForm({ site: '', lat: null, lng: null, category: '', description: '', priority: 'Medium' }); setPhotos([]);
+    setVoiceAudio(null); setVoiceTranscript(''); voiceTranscriptRef.current = ''; setVoiceLanguage('en-IN'); setVoiceRecorderKey(value => value + 1); setDamageDetection(null); setScanningDamage(false);
     try {
-      try {
-        const newComplaint = await ApiService.createComplaint(fallbackPayload);
-        if (newComplaint) {
-          // Fetch fresh complaints list from backend
-          const liveComplaints = await ApiService.getComplaints();
-          dispatch({ type: 'SET_COMPLAINTS', payload: liveComplaints });
-
-          // Add a notification about successful creation
-          dispatch({
-            type: 'ADD_COMPLAINT',
-            payload: {
-              id: newComplaint.id,
-              title: newComplaint.title,
-              description: newComplaint.description,
-              category: form.category,
-              status: 'Submitted',
-              priority: form.priority,
-              location: newComplaint.location,
-              imageUrl: newComplaint.imageUrl,
-              citizenId: newComplaint.citizenId,
-              citizenName: newComplaint.citizenName,
-              createdAt: newComplaint.createdAt,
-              updatedAt: newComplaint.updatedAt,
-              estimatedResolution: newComplaint.estimatedResolution,
-              department: newComplaint.department,
-              timeline: newComplaint.timeline,
-              upvotes: newComplaint.upvotes,
-            }
-          });
-        }
-      } catch (apiErr) {
-        console.warn('Backend API connection failed. Falling back to local context state:', apiErr);
-        // Local state fallback
-        dispatch({
-          type: 'ADD_COMPLAINT',
-          payload: {
-            title: fallbackPayload.title,
-            description: fallbackPayload.description,
-            category: form.category,
-            status: 'Submitted',
-            priority: form.priority,
-            location: fallbackPayload.location,
-            imageUrl: fallbackPayload.imageUrl,
-            citizenId: state.currentUser.id,
-            citizenName: state.currentUser.name,
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-          }
-        });
-      }
-      setIsSubmitting(false);
-      navigate('/dashboard');
-    } catch (error) {
-      console.error('Failed to submit complaint:', error);
-      alert(error instanceof Error ? error.message : 'An error occurred while submitting');
-      setIsSubmitting(false);
+      const report = await submitComplaintReport({ ...snapshot, imageUrl: snapshot.photos[0] || '' }, session);
+      dispatch({ type: 'REMOVE_COMPLAINT', payload: tempId });
+      dispatch({ type: 'ADD_COMPLAINT', payload: report });
+      setSuccess(`Report ${report.id} sent successfully.`);
+    } catch (cause) {
+      dispatch({ type: 'REMOVE_COMPLAINT', payload: tempId });
+      setSuccess('');
+      setError(cause instanceof Error ? cause.message : 'The report could not be saved. Please try again.');
+    } finally {
+      if (optimisticAudio) URL.revokeObjectURL(optimisticAudio);
+      window.setTimeout(() => setSuccess(''), 3200);
     }
-  };
-
-  return (
-    <div className="report-container">
-      {/* Header */}
-      <div className="report-header">
-        <div className="report-logo-wrapper">
-          <span className="report-logo-text">CS</span>
-        </div>
-        <h1 className="report-title">Docket Form</h1>
-      </div>
-
-      <form onSubmit={handleSubmit} className="report-form">
-        {/* Location */}
-        <div className="form-group">
-          <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <span>Location</span>
-            <button 
-              type="button" 
-              onClick={handleShowMap}
-              style={{ color: 'var(--color-teal)', fontSize: '0.8rem', background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.25rem' }}
-            >
-              <MapPin size={14} /> {showMap ? 'Hide Map' : 'Select on Map'}
-            </button>
-          </label>
-          <div className="form-input-container">
-            <input
-              type="text"
-              value={form.site}
-              onChange={(e) => setForm({ ...form, site: e.target.value })}
-              className="form-input"
-              placeholder="Enter location or auto-detect..."
-              required
-            />
-            <button 
-              type="button" 
-              onClick={handleAutoDetect} 
-              disabled={isDetecting}
-              className="location-detect-btn"
-              title="Auto-detect location"
-            >
-              {isDetecting ? <Loader2 size={20} className="spinner" /> : <Navigation size={20} />}
-            </button>
-          </div>
-          
-          {showMap && (
-            <div style={{ height: '200px', width: '100%', marginTop: '0.75rem', borderRadius: '0.75rem', overflow: 'hidden', zIndex: 0, position: 'relative' }}>
-              <MapContainer 
-                center={[form.lat, form.lng]} 
-                zoom={14} 
-                style={{ height: '100%', width: '100%', zIndex: 0 }}
-                zoomControl={false}
-              >
-                <TileLayer
-                  attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-                  url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-                />
-                <CircleMarker 
-                  center={[form.lat, form.lng]} 
-                  radius={12}
-                  pathOptions={{ 
-                    color: form.category ? getCategoryColor(form.category as ComplaintCategory) : '#3b82f6',
-                    fillColor: form.category ? getCategoryColor(form.category as ComplaintCategory) : '#3b82f6',
-                    fillOpacity: 0.8,
-                    weight: 3
-                  }}
-                />
-                <MapUpdater lat={form.lat} lng={form.lng} />
-                <LocationPickerEvents setForm={setForm} setIsDetecting={setIsDetecting} />
-              </MapContainer>
-              <div style={{ position: 'absolute', top: '0.5rem', left: '0.5rem', zIndex: 1000, background: 'rgba(0,0,0,0.6)', padding: '0.25rem 0.5rem', borderRadius: '0.25rem', fontSize: '0.7rem', color: '#fff', pointerEvents: 'none' }}>
-                Tap map to move pin
-              </div>
-            </div>
-          )}
-        </div>
-
-
-
-        {/* Issue Category */}
-        <div className="form-group">
-          <label className="form-label">Issue Category</label>
-          <div className="custom-dropdown-container">
-            <div 
-              className="form-input-container select-container"
-              onClick={() => setIsCategoryOpen(!isCategoryOpen)}
-            >
-              <div className="custom-dropdown-toggle">
-                <span style={{ color: form.category ? 'var(--color-text)' : 'var(--color-text-muted)' }}>
-                  {form.category || 'Select category...'}
-                </span>
-                <ChevronDown className="select-icon" size={20} style={{ transform: isCategoryOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.3s' }} />
-              </div>
-            </div>
-            
-            {isCategoryOpen && (
-              <div className="custom-dropdown-menu">
-                {categories.map(cat => (
-                  <div 
-                    key={cat} 
-                    className="dropdown-item"
-                    style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}
-                    onClick={() => {
-                      setForm({ ...form, category: cat as ComplaintCategory });
-                      setIsCategoryOpen(false);
-                    }}
-                  >
-                    <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: getCategoryColor(cat) }} />
-                    {cat}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Description */}
-        <div className="form-group">
-          <label className="form-label">Description</label>
-          <div className="form-input-container form-textarea-container">
-            <textarea
-              value={form.description}
-              onChange={(e) => setForm({ ...form, description: e.target.value })}
-              className="form-textarea"
-              placeholder="Describe the problem in detail..."
-              rows={4}
-              required
-            />
-          </div>
-        </div>
-
-        {/* Phone Number */}
-        <div className="form-group">
-          <label className="form-label">Phone Number</label>
-          <div className="form-input-container">
-            <input
-              type="tel"
-              value={form.phone}
-              onChange={(e) => setForm({ ...form, phone: e.target.value })}
-              className="form-input"
-              placeholder="Enter 10-digit number"
-              pattern="[0-9]{10}"
-              required
-            />
-          </div>
-        </div>
-
-        {/* Priority */}
-        <div className="form-group">
-          <label className="form-label">Priority</label>
-          <div className="priority-container">
-            {(['Low', 'Medium', 'High'] as Priority[]).map((p) => {
-              const isActive = form.priority === p;
-              return (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => setForm({ ...form, priority: p })}
-                  className={`priority-btn ${isActive ? 'active' : ''}`}
-                >
-                  {p}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Upload Area */}
-        <div className="form-group" style={{ paddingTop: '0.5rem' }}>
-          <label className="form-label">Add a photo</label>
-          
-          {isCameraOpen ? (
-            <div className="camera-container" style={{ position: 'relative', borderRadius: '1rem', overflow: 'hidden', background: '#000', marginBottom: '1rem' }}>
-              <video 
-                ref={videoRef} 
-                autoPlay 
-                playsInline 
-                muted 
-                style={{ width: '100%', height: 'auto', display: 'block' }} 
-              />
-              <div style={{ position: 'absolute', bottom: '1rem', left: 0, right: 0, display: 'flex', justifyContent: 'center', gap: '1rem' }}>
-                <button type="button" onClick={stopCamera} style={{ background: 'rgba(255,50,50,0.8)', color: 'white', padding: '0.5rem 1rem', borderRadius: '2rem', fontWeight: 'bold' }}>
-                  Cancel
-                </button>
-                <button type="button" onClick={capturePhoto} style={{ background: 'var(--color-teal)', color: 'white', padding: '0.5rem 1.5rem', borderRadius: '2rem', fontWeight: 'bold' }}>
-                  Capture
-                </button>
-              </div>
-            </div>
-          ) : fileName ? (
-            <div className="upload-preview">
-              {imagePreview && (
-                <div style={{ marginBottom: '1rem', borderRadius: '0.5rem', overflow: 'hidden', maxHeight: '200px' }}>
-                  <img src={imagePreview} alt="Preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                </div>
-              )}
-              <span className="upload-filename" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <Camera size={16} /> {fileName}
-              </span>
-              <button type="button" onClick={clearImage} className="upload-clear-btn">
-                <X size={16} />
-              </button>
-            </div>
-          ) : (
-              <button 
-                type="button" 
-                className="upload-area" 
-                onClick={startCamera}
-                style={{ margin: 0, borderStyle: 'solid', borderColor: 'var(--color-teal)', background: 'rgba(0, 229, 160, 0.05)', cursor: 'pointer', width: '100%' }}
-              >
-                <Camera className="upload-icon" size={28} strokeWidth={1.5} color="var(--color-teal)" />
-                <span className="upload-text" style={{ fontSize: '0.8rem', color: 'var(--color-teal)' }}>Take Photo</span>
-              </button>
-          )}
-        </div>
-
-        {/* Submit Button */}
-        <div className="submit-btn-container">
-          <button type="submit" disabled={isSubmitting} className="submit-btn">
-            {isSubmitting ? (
-              <>
-                <Loader2 size={24} className="spinner" />
-                Processing...
-              </>
-            ) : (
-              'Submit Docket'
-            )}
+  }
+  const point: [number, number] = [form.lat ?? 0, form.lng ?? 0];
+  const gpsLocked = form.lat !== null && form.lng !== null;
+  return <div className="report-container">
+    <header className="report-header"><div className="report-logo-wrapper"><MapPin size={22} /></div><p className="report-kicker">CIVIC REPORT</p><h2 className="report-title">What needs attention?</h2><p className="report-intro">Share a local issue with your civic response team.</p></header>
+    {success && <div className="report-success" role="status"><CheckCircle2 size={21} /> {success}</div>}
+    <form onSubmit={handleSubmit} className="report-form" noValidate>
+      <section className="report-section">
+        <div className="report-section-heading"><span>Live location</span><button type="button" className="report-inline-action" onClick={locate} disabled={isLocating}>{isLocating ? <Loader2 size={14} className="spinner" /> : <Crosshair size={14} />} {form.lat === null ? 'Allow location' : 'Refresh location'}</button></div>
+        <label className="form-input-container"><Navigation size={18} /><input className="form-input" value={form.site} onChange={event => setForm(previous => ({ ...previous, site: event.target.value }))} placeholder="GPS address or street / landmark" /></label>
+        <div className="report-location-status">
+          <span className={`report-gps-dot ${gpsLocked ? 'locked' : ''}`} aria-hidden="true" />
+          <span className="report-gps-text">{isLocating ? 'Detecting your location…' : gpsLocked ? (form.site.split(',')[0] || 'Location detected') : 'GPS not set yet'}</span>
+          <button type="button" className="report-map-toggle" onClick={() => setShowMap(value => !value)} aria-expanded={showMap}>
+            <MapPin size={14} /> {showMap ? 'Hide Map' : 'Show Map'} {showMap ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
           </button>
         </div>
-      </form>
-    </div>
-  );
+        <AnimatePresence initial={false}>
+          {showMap && (
+            <motion.div className="report-map-collapse" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: .35, ease: sheetEase }}>
+              {gpsLocked ? (
+                <Suspense fallback={<div className="report-map-empty">Loading map…</div>}><ReportLocationMap point={point} onPick={(lat, lng) => { setForm(previous => ({ ...previous, lat, lng, site: `${lat.toFixed(5)}, ${lng.toFixed(5)}` })); void addressFor(lat, lng).then(address => setForm(previous => previous.lat === lat && previous.lng === lng ? { ...previous, site: address } : previous)); }} /></Suspense>
+              ) : (
+                <div className="report-map-empty"><MapPin size={18} /><p>Allow location access or refresh GPS to drop a pin, then adjust it on the map.</p></div>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </section>
+      <section className="report-section"><div className="report-section-heading"><span>Issue category</span></div><div className="report-category-options always-open">{categories.map(category => <button key={category} type="button" className={form.category === category ? 'selected' : ''} onClick={() => setForm(previous => ({ ...previous, category }))}>{category}{form.category === category && <CheckCircle2 size={14} />}</button>)}</div></section>
+      <section className="report-section"><div className="report-section-heading"><span>Describe the issue</span></div><VoiceProblemRecorder key={voiceRecorderKey} onAudioChange={setVoiceAudio} onTranscript={updateVoiceTranscript} onLanguageChange={setVoiceLanguage} /><textarea className="form-textarea" value={form.description} onChange={event => setForm(previous => ({ ...previous, description: event.target.value }))} placeholder="What happened? Add details that will help the response team." rows={4} />{voiceTranscript && <small className="voice-transcript-note">Voice transcript added to your description.</small>}</section>
+      <section className="report-section"><div className="report-section-heading"><span>Priority</span></div><div className="priority-container">{(['Low', 'Medium', 'High', 'Critical'] as Priority[]).map(priority => <button key={priority} type="button" className={`priority-btn ${form.priority === priority ? 'active' : ''}`} onClick={() => setForm(previous => ({ ...previous, priority }))}>{priority}</button>)}</div></section>
+      <section className="report-section"><div className="report-section-heading"><span>Live camera photos</span><span>{photos.length} / 2 taken</span></div>{cameraOpen ? <div className={`camera-capture ${flash ? 'shutter-flash' : ''}`}><video ref={videoRef} autoPlay playsInline muted /><p className="camera-status" role="status">{cameraStatus}</p><div><button type="button" onClick={openCamera}>Retry</button><button type="button" onClick={closeCamera}><X size={16} /> Cancel</button><button type="button" onClick={capturePhoto} disabled={photos.length >= 2}><Camera size={16} /> Capture photo</button></div></div> : <button type="button" className="camera-open" onClick={openCamera} disabled={photos.length >= 2}><Camera size={19} /> {photos.length >= 2 ? 'Max 2 live photos reached' : 'Open live camera'}</button>}{cameraError && <p className="report-error" role="alert">{cameraError}</p>}<div className="camera-photos">{photos.map((photo, index) => <div className="camera-preview" key={photo}><img src={photo} alt={`Live report attachment ${index + 1}`} /><button type="button" onClick={() => setPhotos(current => current.filter((_, photoIndex) => photoIndex !== index))} aria-label={`Remove photo ${index + 1}`}><X size={15} /></button></div>)}</div>{scanningDamage && <p className="damage-scanning" role="status"><Loader2 size={13} className="spinner" /> Scanning road surface…</p>}{!scanningDamage && damageDetection && <p className={`damage-result ${damageDetection.detected ? 'hit' : 'clear'}`} role="status"><ScanLine size={13} /> {damageDetection.summary}</p>}</section>
+      {error && !confirmOpen && <p className="report-error" role="alert">{error}</p>}
+      <button type="submit" className="submit-btn" disabled={isSubmitting}>{isSubmitting ? <Loader2 size={19} className="spinner" /> : <Send size={18} />} {isSubmitting ? 'Sending report…' : 'Send civic report'}</button>
+    </form>
+
+    <AnimatePresence>
+      {confirmOpen && (
+        <motion.div className="report-confirm-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: .22 }} onClick={closeConfirm}>
+          <motion.div
+            className="report-confirm-sheet" role="dialog" aria-modal="true" aria-label="Confirm report submission"
+            initial={{ opacity: 0, y: 36, scale: .97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 24, scale: .98 }}
+            transition={{ type: 'spring', stiffness: 340, damping: 30 }}
+            onClick={event => event.stopPropagation()}
+          >
+            <header className="report-confirm-head">
+              <div><p>CONFIRM SUBMISSION</p><h3>Send this civic report?</h3></div>
+              <button type="button" className="report-confirm-close" onClick={closeConfirm} disabled={isSubmitting} aria-label="Cancel and keep editing"><X size={16} /></button>
+            </header>
+            <div className="report-confirm-body">
+              <div className="report-confirm-badges">
+                <span className="report-confirm-category">{form.category}</span>
+                <span className={`report-confirm-priority ${form.priority.toLowerCase()}`}>{form.priority} priority</span>
+              </div>
+              <p className="report-confirm-description">{form.description}</p>
+              {voiceAudio && <div className="report-confirm-voice"><Mic size={14} /> Voice note attached · {voiceLanguage}{voiceTranscript ? ' · transcript included' : ''}</div>}
+              {photos.length > 0 && (
+                <div className="report-confirm-photos">
+                  {photos.map((photo, index) => <img key={photo} src={photo} alt={`Report photo ${index + 1}`} />)}
+                </div>
+              )}
+              <div className="report-confirm-location">
+                <MapPin size={16} />
+                <div><strong>{form.site}</strong><span>GPS {form.lat?.toFixed(5)}, {form.lng?.toFixed(5)}</span></div>
+              </div>
+              {error && <p className="report-error" role="alert">{error}</p>}
+            </div>
+            <footer className="report-confirm-actions">
+              <button type="button" className="report-confirm-cancel" onClick={closeConfirm} disabled={isSubmitting}>Cancel</button>
+              <button type="button" className="report-confirm-send" onClick={() => void confirmSubmit()} disabled={isSubmitting}>
+                {isSubmitting ? <Loader2 size={17} className="spinner" /> : <Send size={16} />} {isSubmitting ? 'Sending…' : 'Confirm Report'}
+              </button>
+            </footer>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  </div>;
 }

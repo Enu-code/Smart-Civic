@@ -20,7 +20,6 @@ from utils.permissions import IsAuthority, IsModerator
 from utils.response import success_response
 from apps.complaints.models import Complaint, ComplaintStatus
 from apps.departments.models import Department
-from apps.air_quality.models import AirQuality
 
 logger = logging.getLogger("smartsphere")
 
@@ -31,7 +30,7 @@ class AnalyticsOverviewView(APIView):
     Returns platform-wide metrics: counts, rates, top performers.
     Cached for 10 minutes.
     """
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsModerator]
 
     def get(self, request):
         cache_key = "analytics:overview"
@@ -45,7 +44,10 @@ class AnalyticsOverviewView(APIView):
         ).count()
         unresolved = Complaint.objects.filter(
             is_deleted=False,
-            status__in=[ComplaintStatus.SUBMITTED, ComplaintStatus.ASSIGNED, ComplaintStatus.PROCESSING]
+            status__in=[
+                ComplaintStatus.SUBMITTED, ComplaintStatus.ASSIGNED,
+                ComplaintStatus.PROCESSING, ComplaintStatus.PENDING_VERIFICATION,
+            ]
         ).count()
 
         resolution_rate = round((resolved / total * 100), 2) if total else 0.0
@@ -203,7 +205,10 @@ class DepartmentAnalyticsView(APIView):
                 total=Count("id"),
                 resolved=Count("id", filter=Q(status=ComplaintStatus.RESOLVED)),
                 pending=Count("id", filter=Q(
-                    status__in=[ComplaintStatus.SUBMITTED, ComplaintStatus.ASSIGNED, ComplaintStatus.PROCESSING]
+                    status__in=[
+                        ComplaintStatus.SUBMITTED, ComplaintStatus.ASSIGNED,
+                        ComplaintStatus.PROCESSING, ComplaintStatus.PENDING_VERIFICATION,
+                    ]
                 )),
                 avg_resolution_hours=Avg("resolution_time_hours"),
                 critical=Count("id", filter=Q(severity=4)),

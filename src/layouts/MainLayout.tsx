@@ -1,110 +1,190 @@
-import { Outlet, NavLink, useLocation } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import Sidebar from '../components/ui/Sidebar';
-import Topbar from '../components/ui/Topbar';
-import MobileCitizenMenu from '../components/ui/MobileCitizenMenu';
+import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  BadgeCheck, BarChart3, ChevronsLeft, ChevronsRight, ClipboardList, ClipboardPenLine, LayoutDashboard, LogOut, MapPin, Moon, Shield, Sun, Users,
+} from 'lucide-react';
+import { Navigate, NavLink, Outlet, useLocation, useNavigate, useOutlet } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
-import { Home, FileWarning, MapPin, Trophy, Wind } from 'lucide-react';
-import { ApiService } from '../api';
-import { useEffect } from 'react';
+import { getAdminReports, subscribeToAdminReports } from '../services/adminComplaintBackend';
+import { hasAuthToken, logoutFromBackend } from '../api';
+import { safeSetItem } from '../utils/storage';
+import { CitizenNotificationBell } from '../components/citizen/CitizenNotifications';
+import '../styles/CitizenPortal.css';
+import '../styles/CitizenMobile.css';
+import '../styles/Operations.css';
 
-const bottomNavLinks = [
-  { to: '/dashboard', icon: Home, label: 'Home' },
-  { to: '/report', icon: FileWarning, label: 'Report' },
+const citizenLinks = [
+  { to: '/dashboard', icon: ClipboardPenLine, label: 'Report' },
+  { to: '/overview', icon: LayoutDashboard, label: 'Dashboard' },
   { to: '/map', icon: MapPin, label: 'Map' },
-  { to: '/aqi', icon: Wind, label: 'AQI' },
-  { to: '/leaderboard', icon: Trophy, label: 'Rank' },
 ];
+
+const adminLinks = [
+  { to: '/admin', icon: BarChart3, label: 'Overview', shortLabel: 'Overview', exact: true },
+  { to: '/admin/reports', icon: ClipboardList, label: 'Reports', shortLabel: 'Reports', exact: false },
+  { to: '/admin/workers', icon: Users, label: 'Workers', shortLabel: 'Workers', exact: false },
+  { to: '/admin/verification', icon: BadgeCheck, label: 'Worker Reports', shortLabel: 'Verify', exact: false },
+  { to: '/map', icon: MapPin, label: 'City Map', shortLabel: 'Map', exact: false },
+];
+
+const adminTitles: Record<string, { kicker: string; title: string }> = {
+  '/admin': { kicker: 'CivicSense Operations', title: 'Admin Command Center' },
+  '/admin/reports': { kicker: 'CivicSense Operations', title: 'Citizen Reports' },
+  '/admin/workers': { kicker: 'CivicSense Operations', title: 'Workers / Create Worker IDs' },
+  '/admin/verification': { kicker: 'CivicSense Operations', title: 'Worker Reports — Verification' },
+  '/map': { kicker: 'CivicSense Operations', title: 'City Map' },
+};
 
 export default function MainLayout() {
   const { state, dispatch } = useApp();
   const location = useLocation();
-  const sidebarWidth = state.sidebarCollapsed ? '68px' : '240px';
+  const navigate = useNavigate();
+  const outlet = useOutlet();
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => localStorage.getItem('civicsense_theme') === 'dark' ? 'dark' : 'light');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem('civicsense_ops_sidebar') === 'collapsed');
+  const [iconPulse, setIconPulse] = useState({ to: '', n: 0 });
+  const lastReportsSignature = useRef('');
 
   useEffect(() => {
-    async function loadComplaints() {
-      try {
-        const liveComplaints = await ApiService.getComplaints();
-        dispatch({ type: 'SET_COMPLAINTS', payload: liveComplaints });
-      } catch (err) {
-        console.error('Failed to load complaints from API:', err);
-      }
-    }
-    loadComplaints();
-  }, [dispatch]);
+    safeSetItem('civicsense_ops_sidebar', sidebarCollapsed ? 'collapsed' : 'expanded');
+  }, [sidebarCollapsed]);
 
-  if (state.role === 'citizen') {
-    return (
-      <div className="min-h-screen bg-[#02040a] md:py-8 flex justify-center items-center">
-        {/* Mobile App Shell (Looks like a phone on Desktop, full screen on Mobile) */}
-        <div className="mobile-app-shell w-full h-screen md:h-[850px] md:max-w-[400px] bg-void relative md:rounded-[2rem] md:border-[6px] border-[#161b22] shadow-[0_0_50px_rgba(0,0,0,0.5)] overflow-hidden flex flex-col">
-          <MobileCitizenMenu />
-          
-          <main className="flex-1 overflow-y-auto overflow-x-hidden p-5 pb-24 scrollbar-hide">
-            <Outlet />
-          </main>
+  useEffect(() => {
+    safeSetItem('civicsense_theme', theme);
+    document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.dataset.civicsenseTheme = theme;
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    document.body.classList.toggle('dark', theme === 'dark');
+  }, [theme]);
 
-          {/* Bottom Navigation Bar */}
-          <nav className="absolute bottom-0 w-full h-16 bg-surface/90 backdrop-blur-xl border-t border-border flex items-center justify-around px-2 z-40 pb-safe">
-            {bottomNavLinks.map(({ to, icon: Icon, label }) => {
-              const isActive = location.pathname === to || (to !== '/' && location.pathname.startsWith(to));
-              return (
-                <NavLink
-                  key={to}
-                  to={to}
-                  className="relative flex flex-col items-center justify-center w-14 h-full gap-1 transition-colors text-decoration-none"
-                  style={{ color: isActive ? 'var(--color-teal)' : 'var(--color-text-dim)' }}
-                >
-                  <motion.div
-                    whileTap={{ scale: 0.8 }}
-                    transition={{ type: "spring", stiffness: 400, damping: 17 }}
-                    className="flex flex-col items-center justify-center"
-                  >
-                    <Icon
-                      size={20}
-                      className={isActive ? 'drop-shadow-[0_0_8px_rgba(0,229,160,0.4)]' : ''}
-                      style={{ color: isActive ? 'var(--color-teal)' : 'inherit' }}
-                    />
-                  </motion.div>
-                  <span
-                    className="text-[10px] font-medium tracking-wide"
-                    style={{ color: isActive ? 'var(--color-teal)' : 'inherit' }}
-                  >
-                    {label}
-                  </span>
-                  {isActive && (
-                    <motion.span
-                      layoutId="activeTabDot"
-                      className="absolute bottom-1 w-1.5 h-1.5 rounded-full"
-                      style={{
-                        backgroundColor: 'var(--color-teal)',
-                        boxShadow: '0 0 8px var(--color-teal)'
-                      }}
-                      transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                    />
-                  )}
-                </NavLink>
-              );
-            })}
-          </nav>
-        </div>
-      </div>
-    );
+  useEffect(() => {
+    if (!hasAuthToken() || state.role === 'worker') return;
+    const signatureOf = (reports: { id: string; status: string; updatedAt: string; assignedWorkerId?: string }[]) =>
+      reports.map(report => `${report.id}:${report.status}:${report.updatedAt}:${report.assignedWorkerId || ''}`).join('|');
+    void getAdminReports()
+      .then(reports => { lastReportsSignature.current = signatureOf(reports); dispatch({ type: 'SET_COMPLAINTS', payload: reports }); })
+      .catch(error => console.error('Could not load reports from the CivicSense API:', error));
+    return subscribeToAdminReports(reports => {
+      const signature = signatureOf(reports);
+      if (signature === lastReportsSignature.current) return;
+      lastReportsSignature.current = signature;
+      dispatch({ type: 'SET_COMPLAINTS', payload: reports });
+    });
+  }, [dispatch, state.role]);
+
+  async function logout() {
+    try { await logoutFromBackend(); } catch { /* Token is cleared even if the server is unreachable. */ }
+    dispatch({ type: 'CLEAR_AUTH' });
+    navigate('/', { replace: true });
   }
 
-  // Admin Mode (Desktop Layout)
-  return (
-    <div className="min-h-screen bg-void">
-      <Sidebar />
-      <div
-        className="admin-main-content"
-        style={{ marginLeft: sidebarWidth }}
-      >
-        <Topbar />
-        <main className="p-6">
-          <Outlet />
-        </main>
-      </div>
+  if (!state.authReady) return null;
+  if (!state.authenticated) return <Navigate to="/" replace />;
+  if (location.pathname.startsWith('/admin') && state.role !== 'admin') {
+    return <Navigate to={state.role === 'worker' ? '/worker' : '/dashboard'} replace />;
+  }
+  if (location.pathname === '/worker' && state.role !== 'worker') {
+    return <Navigate to={state.role === 'admin' ? '/admin' : '/dashboard'} replace />;
+  }
+
+  /* ── Citizen shell (unchanged features + notification bell) ── */
+  if (state.role === 'citizen') return <div className={`citizen-portal-shell theme-${theme}`}>
+    <div className="citizen-ambient citizen-ambient-one" /><div className="citizen-ambient citizen-ambient-two" />
+    <div className="citizen-app-frame">
+      <header className="citizen-topbar"><div><p>CIVICSENSE AI</p><h1>{location.pathname === '/map' ? 'Live map' : location.pathname === '/overview' ? 'My dashboard' : 'Report an issue'}</h1></div><div className="citizen-topbar-actions"><CitizenNotificationBell enabled={state.authenticated} /><button type="button" className="theme-toggle" onClick={() => setTheme(value => value === 'light' ? 'dark' : 'light')} aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}>{theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}</button><button type="button" className="logout-icon" onClick={logout} aria-label="Log out"><LogOut size={18} /></button></div></header>
+      <main className={`citizen-portal-content ${location.pathname === '/map' ? 'citizen-map-content' : ''}`}><AnimatePresence mode="wait" initial={false}><motion.div className={location.pathname === '/map' ? 'citizen-map-route' : undefined} key={location.pathname} initial={{ opacity: 0, x: 24, scale: .98 }} animate={{ opacity: 1, x: 0, scale: 1 }} exit={{ opacity: 0, x: -18, scale: .98 }} transition={{ duration: .36, ease: [0.22, 1, 0.36, 1] }}>{outlet}</motion.div></AnimatePresence></main>
+      <nav className="citizen-bottom-nav" aria-label="Citizen navigation"><motion.span className="citizen-nav-indicator" animate={{ x: `${Math.max(0, citizenLinks.findIndex(link => link.to === location.pathname)) * 100}%` }} transition={{ type: 'spring', stiffness: 360, damping: 30 }} />{citizenLinks.map(({ to, icon: Icon, label }) => <NavLink key={to} to={to} className={({ isActive }) => `citizen-nav-link ${isActive ? 'active' : ''}`}><Icon size={20} strokeWidth={2} /><span>{label}</span></NavLink>)}</nav>
     </div>
-  );
+  </div>;
+
+  /* ── Worker shell: name • profession header ── */
+  if (state.role === 'worker') return <div className={`worker-shell theme-${theme}`}>
+    <header className="worker-topbar">
+      <div>
+        <p>CIVICSENSE OPERATIONS</p>
+        <h1>{state.currentUser?.name} {state.currentUser?.profession ? <>• <em>{state.currentUser.profession}</em></> : null}</h1>
+      </div>
+      <div className="worker-topbar-actions">
+        <button type="button" className="ops-icon-btn" onClick={() => setTheme(value => value === 'light' ? 'dark' : 'light')} aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}>{theme === 'light' ? <Moon size={17} /> : <Sun size={17} />}</button>
+        <button type="button" className="ops-icon-btn" onClick={logout} aria-label="Log out"><LogOut size={17} /></button>
+      </div>
+    </header>
+    <main className="worker-content"><Outlet /></main>
+  </div>;
+
+  /* ── Admin ops shell: desktop sidebar / mobile bottom nav ── */
+  const pendingVerification = state.complaints.filter(report => report.status === 'Pending Verification').length;
+  const pageMeta = adminTitles[location.pathname] ?? adminTitles['/admin'];
+
+  return <div className={`ops-shell theme-${theme} ${sidebarCollapsed ? 'ops-collapsed' : ''}`}>
+    <aside className="ops-sidebar">
+      <div className="ops-brand">
+        <span className="ops-brand-mark"><Shield size={18} /></span>
+        <div className="ops-brand-text"><h1>CivicSense</h1><p>Operations</p></div>
+        <button
+          type="button"
+          className="ops-collapse-btn"
+          onClick={() => setSidebarCollapsed(value => !value)}
+          aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Minimize sidebar'}
+          aria-pressed={sidebarCollapsed}
+          title={sidebarCollapsed ? 'Expand sidebar' : 'Minimize sidebar'}
+        >
+          {sidebarCollapsed ? <ChevronsRight size={16} /> : <ChevronsLeft size={16} />}
+        </button>
+      </div>
+      <nav className="ops-nav" aria-label="Admin navigation">
+        {adminLinks.map(({ to, icon: Icon, label, exact }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={exact}
+            title={label}
+            className={({ isActive }) => `ops-nav-link ${isActive ? 'active' : ''}`}
+            onClick={() => setIconPulse(pulse => ({ to, n: pulse.n + 1 }))}
+          >
+            <span key={iconPulse.to === to ? iconPulse.n : 'idle'} className={`ops-nav-icon ${iconPulse.to === to ? 'ops-nav-icon-pop' : ''}`}><Icon size={17} /></span>
+            <span className="ops-nav-label">{label}</span>
+            {to === '/admin/verification' && pendingVerification > 0 && <span className="ops-nav-count">{pendingVerification}</span>}
+          </NavLink>
+        ))}
+      </nav>
+      <div className="ops-sidebar-footer">
+        <button type="button" title={theme === 'light' ? 'Dark mode' : 'Light mode'} onClick={() => setTheme(value => value === 'light' ? 'dark' : 'light')}>
+          {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />} <span className="ops-nav-label">{theme === 'light' ? 'Dark mode' : 'Light mode'}</span>
+        </button>
+        <button type="button" title="Sign out" onClick={logout}><LogOut size={16} /> <span className="ops-nav-label">Sign out</span></button>
+      </div>
+    </aside>
+
+    <div className="ops-main">
+      <header className="ops-topbar">
+        <div className="ops-topbar-title"><p>{pageMeta.kicker}</p><h1>{pageMeta.title}</h1></div>
+        <div className="ops-topbar-actions">
+          <span className="ops-user-chip">{state.currentUser?.name} <span>Admin</span></span>
+          <button type="button" className="ops-icon-btn" onClick={() => setTheme(value => value === 'light' ? 'dark' : 'light')} aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}>{theme === 'light' ? <Moon size={17} /> : <Sun size={17} />}</button>
+          <button type="button" className="ops-icon-btn danger" onClick={logout} aria-label="Log out"><LogOut size={17} /></button>
+        </div>
+      </header>
+      <main className="ops-content">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={location.pathname}
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+          >
+            {outlet}
+          </motion.div>
+        </AnimatePresence>
+      </main>
+      <nav className="ops-bottom-nav" aria-label="Admin navigation">
+        {adminLinks.map(({ to, icon: Icon, label, shortLabel, exact }) => (
+          <NavLink key={to} to={to} end={exact} title={label} aria-label={label} className={({ isActive }) => `ops-bottom-link ${isActive ? 'active' : ''}`}>
+            <Icon size={19} strokeWidth={2.1} /> <span>{shortLabel}</span>
+          </NavLink>
+        ))}
+      </nav>
+    </div>
+  </div>;
 }

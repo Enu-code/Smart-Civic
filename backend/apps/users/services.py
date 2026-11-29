@@ -41,7 +41,7 @@ class AuthService:
             raise ValueError("An account with this email already exists.")
 
         if phone and User.objects.filter(phone=phone).exists():
-            raise ValueError("An account with this phone number already exists.")
+            raise ValueError("Account with this phone number already exists. Please Sign In.")
 
         user = User.objects.create_user(
             email=email,
@@ -68,12 +68,14 @@ class AuthService:
         Authenticate user and return JWT token pair.
         Logs every attempt (success/failure) to LoginActivity.
         """
-        user = authenticate(request=request, email=email, password=password)
+        identifier = email.strip()
+        account = User.objects.filter(email__iexact=identifier).first() if "@" in identifier else User.objects.filter(phone=identifier).first()
+        user = authenticate(request=request, email=account.email, password=password) if account else None
 
         if not user:
             # Log failed attempt
             LoginActivity.objects.create(
-                email_attempted=email,
+                email_attempted=identifier,
                 ip_address=ip_address,
                 user_agent=user_agent,
                 status=LoginActivity.LoginStatus.FAILED,
@@ -84,7 +86,7 @@ class AuthService:
         if not user.is_active:
             LoginActivity.objects.create(
                 user=user,
-                email_attempted=email,
+                email_attempted=identifier,
                 ip_address=ip_address,
                 user_agent=user_agent,
                 status=LoginActivity.LoginStatus.FAILED,
@@ -106,7 +108,7 @@ class AuthService:
         # Log success
         LoginActivity.objects.create(
             user=user,
-            email_attempted=email,
+            email_attempted=identifier,
             ip_address=ip_address,
             user_agent=user_agent,
             status=LoginActivity.LoginStatus.SUCCESS,
@@ -173,9 +175,10 @@ class OTPService:
             expires_at=timezone.now() + timedelta(seconds=validity),
         )
 
-        # Dispatch send task
+        # Dispatch send task without blocking the request when the broker is down.
         from apps.notifications.tasks import send_otp_email
-        send_otp_email.delay(user.id, otp, purpose, validity)
+        from utils.background import dispatch_task
+        dispatch_task(send_otp_email, user.id, otp, purpose, validity)
 
         logger.info("OTP generated for %s [purpose=%s]", user.email, purpose)
         return otp  # Only returned for test environments

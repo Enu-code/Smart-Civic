@@ -21,16 +21,18 @@ class ComplaintRepository:
         return (
             Complaint.objects.select_related(
                 "submitted_by", "submitted_by__profile",
-                "department", "assigned_to", "duplicate_of"
+                "department", "assigned_to", "duplicate_of",
+                "assigned_worker", "assigned_worker__worker_profile",
             )
             .prefetch_related("audit_logs", "audit_logs__changed_by")
+            .prefetch_related("attachments")
             .get(id=complaint_id, is_deleted=False)
         )
 
     @staticmethod
     def get_by_complaint_id(complaint_id: str) -> Complaint:
         return (
-            Complaint.objects.select_related("submitted_by", "department")
+            Complaint.objects.select_related("submitted_by", "department").prefetch_related("attachments")
             .get(complaint_id=complaint_id, is_deleted=False)
         )
 
@@ -38,7 +40,9 @@ class ComplaintRepository:
     def get_list_queryset(filters: dict = None):
         """Build filtered queryset for complaint list. Used by ViewSet."""
         qs = (
-            Complaint.objects.select_related("submitted_by", "department")
+            Complaint.objects.select_related(
+                "submitted_by", "department", "assigned_worker", "assigned_worker__worker_profile"
+            ).prefetch_related("attachments")
             .filter(is_deleted=False)
         )
         if not filters:
@@ -119,6 +123,7 @@ class ComplaintRepository:
                         ComplaintStatus.SUBMITTED,
                         ComplaintStatus.ASSIGNED,
                         ComplaintStatus.PROCESSING,
+                        ComplaintStatus.PENDING_VERIFICATION,
                     ])
                 ),
             )
@@ -172,6 +177,7 @@ class ComplaintRepository:
                 ComplaintStatus.SUBMITTED,
                 ComplaintStatus.ASSIGNED,
                 ComplaintStatus.PROCESSING,
+                ComplaintStatus.PENDING_VERIFICATION,
             ],
         ).select_related("submitted_by", "department")
 

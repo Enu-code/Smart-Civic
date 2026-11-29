@@ -1,5 +1,15 @@
+export interface DamageDetection {
+  detected: boolean;
+  primary_label: string;
+  detections: { label: string; confidence: number }[];
+  summary: string;
+  checked_at: string;
+}
+
 export interface Complaint {
   id: string;
+  /** Backend UUID retained for status updates when the public complaint ID differs. */
+  dbId?: string;
   title: string;
   description: string;
   category: ComplaintCategory;
@@ -7,14 +17,29 @@ export interface Complaint {
   priority: Priority;
   location: { lat: number; lng: number; address: string };
   imageUrl: string;
+  photos?: string[];
+  voiceAudioUrl?: string;
+  voiceLanguage?: string;
+  voiceTranscript?: string;
+  damageDetection?: DamageDetection | null;
   citizenId: string;
   citizenName: string;
+  citizenPhone?: string;
   department: string;
   createdAt: string;
   updatedAt: string;
   estimatedResolution: string;
   upvotes: number;
   timeline: TimelineEvent[];
+  assignedWorkerId?: string;
+  assignedWorkerName?: string;
+  assignedWorkerProfession?: string;
+  deadlineAt?: string;
+  afterPhotoUrl?: string;
+  completionNotes?: string;
+  workerCompletedAt?: string;
+  completedOnTime?: boolean | null;
+  reworkCount?: number;
 }
 
 export type ComplaintCategory =
@@ -41,7 +66,7 @@ export type ComplaintCategory =
 
 
 
-export type ComplaintStatus = 'Submitted' | 'Under Review' | 'In Progress' | 'Resolved' | 'Rejected';
+export type ComplaintStatus = 'Pending' | 'Submitted' | 'Under Review' | 'In Progress' | 'Pending Verification' | 'Resolved' | 'Rejected';
 export type Priority = 'Low' | 'Medium' | 'High' | 'Critical';
 
 export interface TimelineEvent {

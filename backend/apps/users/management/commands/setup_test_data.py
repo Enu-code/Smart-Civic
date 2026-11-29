@@ -49,7 +49,7 @@ class Command(BaseCommand):
             {"name": "Water Supply Board", "code": "WSB", "department_type": Department.DepartmentType.WATER, "description": "Responsible for clean water supply and drainage/leakage issues."},
             {"name": "Electricity Department", "code": "ED", "department_type": Department.DepartmentType.ELECTRICITY, "description": "Responsible for grid infrastructure, streetlights, and power issues."},
             {"name": "Transport Department", "code": "TD", "department_type": Department.DepartmentType.TRANSPORT, "description": "Responsible for traffic signs, public transport, and parking enforcement."},
-            {"name": "Environment Department", "code": "EVD", "department_type": Department.DepartmentType.ENVIRONMENT, "description": "Responsible for air quality monitoring and pollution control."},
+            {"name": "Environment Department", "code": "EVD", "department_type": Department.DepartmentType.ENVIRONMENT, "description": "Responsible for environmental monitoring and pollution control."},
             {"name": "Police Department", "code": "PD", "department_type": Department.DepartmentType.POLICE, "description": "Responsible for noise pollution control, safety, and security."},
         ]
 

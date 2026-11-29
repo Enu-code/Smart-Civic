@@ -1,0 +1,388 @@
+ .citizen-bottom-nav {
+  position: relative;
+  isolation: isolate;
+}
+
+/* Shared citizen theme tokens also drive Tailwind's .dark state. */
+:root {
+  --cs-canvas: #fafbf9;
+  --cs-canvas-soft: #ecf8ee;
+  --cs-card: #ffffff;
+  --cs-card-raised: #ffffff;
+  --cs-text: #0c3b2e;
+  --cs-muted: #4a6b5d;
+  --cs-border: rgba(12, 59, 46, .12);
+  --cs-forest: #0c3b2e;
+  --cs-sage: #6d9773;
+  --cs-ochre: #b46617;
+  --cs-gold: #ffba00;
+}
+html[data-theme="dark"],
+html.dark,
+body.dark {
+  --cs-canvas: #071a14;
+  --cs-canvas-soft: #0e2920;
+  --cs-card: #0e2920;
+  --cs-card-raised: #14372b;
+  --cs-text: #f4f9f5;
+  --cs-muted: #9bb8a6;
+  --cs-border: rgba(109, 151, 115, .24);
+}
+.citizen-portal-shell {
+  --cs-canvas: #fafbf9;
+  --cs-mint: #ecf8ee;
+  --cs-card: #ffffff;
+  --cs-text: #0c3b2e;
+  --cs-muted: #4a6b5d;
+  --cs-border: rgba(12, 59, 46, .12);
+}
+.citizen-portal-shell.theme-dark {
+  --cs-canvas: #071a14;
+  --cs-mint: #14372b;
+  --cs-card: #0e2920;
+  --cs-text: #f4f9f5;
+  --cs-muted: #9bb8a6;
+  --cs-border: rgba(109, 151, 115, .24);
+  --cs-shadow: rgba(0, 0, 0, .24);
+  background: #071a14;
+}
+
+/* Full-width tab bar aligned with the frame edge. */
+.citizen-bottom-nav {
+  grid-template-columns: repeat(3, 1fr);
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 10px 8px max(8px, env(safe-area-inset-bottom));
+  border: 0;
+  border-top: 1px solid var(--cs-border);
+  border-radius: 0;
+  background: var(--cs-card);
+  box-shadow: 0 -6px 18px var(--cs-shadow);
+  backdrop-filter: blur(18px);
+}
+.citizen-nav-indicator,
+.theme-dark .citizen-nav-indicator {
+  top: 0;
+  bottom: auto;
+  height: 2px;
+  border-radius: 0;
+  background: var(--cs-gold);
+  box-shadow: none;
+}
+.citizen-bottom-nav .citizen-nav-link,
+.citizen-bottom-nav .citizen-nav-link.active,
+.theme-dark .citizen-bottom-nav .citizen-nav-link.active {
+  background: transparent;
+  color: var(--cs-muted);
+  transform: none;
+  box-shadow: none;
+}
+.citizen-bottom-nav .citizen-nav-link.active {
+  color: var(--cs-text);
+}
+.citizen-nav-link.active::after { display: none; }
+.citizen-portal-content { padding-bottom: 84px; }
+.citizen-portal-shell .report-container,
+.citizen-portal-shell .mobile-dashboard,
+.citizen-portal-shell .map-view { padding-bottom: 84px; }
+
+/* Dark theme surfaces and text for report, dashboard, and map controls. */
+.theme-dark .citizen-app-frame,
+.theme-dark .citizen-portal-content,
+.theme-dark .report-container,
+.theme-dark .mobile-dashboard,
+.theme-dark .map-view {
+  background-color: var(--cs-canvas);
+  color: var(--cs-text);
+}
+.theme-dark .citizen-topbar,
+.theme-dark .report-section,
+.theme-dark .kpi-grid article,
+.theme-dark .report-feed-card,
+.theme-dark .map-detail-sheet {
+  background: var(--cs-card);
+  color: var(--cs-text);
+  border-color: var(--cs-border);
+}
+.theme-dark .form-input,
+.theme-dark .form-textarea,
+.theme-dark .form-input-container,
+.theme-dark .report-category-trigger,
+.theme-dark .report-map-toggle {
+  background: var(--cs-canvas-soft);
+  color: var(--cs-text);
+  border-color: var(--cs-border);
+}
+.theme-dark .form-input::placeholder,
+.theme-dark .form-textarea::placeholder { color: var(--cs-muted); opacity: 1; }
+.theme-dark .report-category-options button,
+.theme-dark .priority-btn,
+.theme-dark .report-filter-pills button,
+.theme-dark .map-filter-row button,
+.theme-dark .camera-open,
+.theme-dark .theme-toggle,
+.theme-dark .logout-icon {
+  background: var(--cs-card-raised);
+  color: var(--cs-text);
+  border-color: var(--cs-border);
+}
+.theme-dark .report-category-options button.selected,
+.theme-dark .priority-btn.active,
+.theme-dark .report-filter-pills button.active,
+.theme-dark .map-filter-row button.active,
+.theme-dark .submit-btn,
+.theme-dark .map-inspect,
+.theme-dark .map-header button {
+  background: var(--cs-gold);
+  color: var(--cs-forest);
+  border-color: var(--cs-gold);
+  font-weight: 850;
+}
+.theme-dark .report-intro,
+.theme-dark .report-section-heading,
+.theme-dark .map-category,
+.theme-dark .map-address,
+.theme-dark .map-description,
+.theme-dark .report-card-meta time,
+.theme-dark .report-feed-card p { color: var(--cs-muted); }
+.theme-dark .map-detail-sheet h2,
+.theme-dark .dashboard-hero h2,
+.theme-dark .section-heading h2,
+.theme-dark .report-feed-card h3 { color: var(--cs-text); }
+.theme-dark .map-sheet-close,
+.theme-dark .map-location-message,
+.theme-dark .map-empty-pill,
+.theme-dark .you-are-here,
+.theme-dark .map-canvas-label,
+.theme-dark .report-success,
+.theme-dark .camera-preview button {
+  background: var(--cs-card-raised);
+  color: var(--cs-text);
+  border-color: var(--cs-border);
+}
+.theme-dark .map-status,
+.theme-dark .map-status.resolved,
+.theme-dark .report-card-meta span,
+.theme-dark .report-card-meta span.resolved {
+  background: var(--cs-card-raised);
+  color: var(--cs-text);
+}
+.theme-dark .map-filter-row button span {
+  background: var(--cs-canvas);
+  color: var(--cs-text);
+}
+.theme-dark .map-filter-row button.active span {
+  background: var(--cs-forest);
+  color: var(--cs-gold);
+}
+.theme-dark .camera-capture button {
+  background: var(--cs-card-raised);
+  color: var(--cs-text);
+  border: 1px solid var(--cs-border);
+}
+.theme-dark .camera-capture button:last-child {
+  background: var(--cs-gold);
+  color: var(--cs-forest);
+}
+.theme-dark .camera-status { color: var(--cs-text); }
+
+/* Keep citizen controls readable against their dark theme surfaces. */
+.theme-dark .citizen-portal-shell .report-category-options button,
+.theme-dark .citizen-portal-shell .priority-btn,
+.theme-dark .citizen-portal-shell .report-filter-pills button,
+.theme-dark .citizen-portal-shell .map-filter-row button {
+  background: #13382e;
+  color: #eaf5ee;
+  border-color: rgba(109, 151, 115, .35);
+}
+.theme-dark .citizen-portal-shell .report-category-options button.selected,
+.theme-dark .citizen-portal-shell .priority-btn.active,
+.theme-dark .citizen-portal-shell .report-filter-pills button.active,
+.theme-dark .citizen-portal-shell .map-filter-row button.active {
+  background: #ffba00;
+  color: #0c3b2e;
+  border-color: #ffba00;
+  font-weight: 850;
+}
+.theme-dark .citizen-portal-shell .form-input,
+.theme-dark .citizen-portal-shell .form-textarea,
+.theme-dark .citizen-portal-shell .form-input-container,
+.theme-dark .citizen-portal-shell .report-category-trigger,
+.theme-dark .citizen-portal-shell .report-map-toggle {
+  background: #0f2e25;
+  color: #fafbf9;
+  border-color: rgba(109, 151, 115, .35);
+}
+.theme-dark .citizen-portal-shell .form-input::placeholder,
+.theme-dark .citizen-portal-shell .form-textarea::placeholder {
+  color: #8fb498;
+  opacity: 1;
+}
+.theme-dark .citizen-portal-shell .camera-capture button {
+  background: #13382e;
+  color: #eaf5ee;
+  border: 1px solid rgba(109, 151, 115, .35);
+}
+.theme-dark .citizen-portal-shell .camera-capture button:last-child {
+  background: #ffba00;
+  color: #0c3b2e;
+}
+.camera-status {
+  margin: 0;
+  padding: 7px 10px 0;
+  color: #eaf5ee;
+  font-size: .72rem;
+}
+.citizen-nav-indicator {
+  position: absolute;
+  z-index: 0;
+  top: 7px;
+  bottom: 7px;
+  left: 7px;
+  width: calc((100% - 14px) / 3);
+  border-radius: 14px;
+  background: var(--cs-forest);
+  box-shadow: 0 5px 16px rgba(12, 59, 46, .2);
+  pointer-events: none;
+}
+.theme-dark .citizen-nav-indicator {
+  background: var(--cs-sage);
+}
+.citizen-bottom-nav .citizen-nav-link {
+  z-index: 1;
+}
+.citizen-nav-link.active {
+  background: transparent;
+  color: #fff;
+  transform: none;
+}
+.theme-dark .citizen-nav-link.active {
+  color: var(--cs-canvas);
+}
+.citizen-app-frame {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  max-width: 100%;
+  overflow-x: clip;
+  overflow-y: hidden;
+}
+.citizen-portal-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: clip;
+  overflow-y: auto;
+  padding-bottom: 84px;
+  overscroll-behavior-y: contain;
+}
+.citizen-bottom-nav {
+  position: absolute;
+  z-index: 50;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 7px max(7px, env(safe-area-inset-left)) max(7px, env(safe-area-inset-bottom));
+  border-radius: 18px 18px 0 0;
+  transform: none;
+}
+@media (min-width: 501px) {
+  .citizen-app-frame {
+    height: calc(100dvh - 34px);
+  }
+  .citizen-bottom-nav {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    margin: 0;
+    width: 100%;
+    max-width: none;
+    transform: none;
+  }
+}
+@media (max-width: 500px) {
+  .citizen-app-frame {
+    width: 100%;
+    max-width: 100vw;
+  }
+}
+
+/* Keep the citizen viewport as the sole scroll container. The report page
+   carries its own small end gap; this padding only clears the fixed tab bar. */
+.citizen-portal-content {
+  padding-bottom: 72px;
+}
+.citizen-portal-shell .report-container {
+  padding-bottom: 18px;
+}
+
+/* The bottom switcher stays flush with the app frame at every viewport size. */
+.citizen-bottom-nav {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  border-radius: 0;
+}
+.citizen-bottom-nav .citizen-nav-link {
+  min-width: 0;
+  border-radius: 2px;
+  transition: color 200ms ease, background-color 200ms ease;
+}
+
+/* Keep hover hitboxes stationary so hover feedback cannot chase the pointer. */
+.citizen-portal-shell button,
+.citizen-portal-shell a,
+.citizen-portal-shell .report-section,
+.citizen-portal-shell .report-feed-card {
+  transition-property: color, background-color, border-color, box-shadow, opacity;
+}
+.citizen-portal-shell .report-category-options button:hover,
+.citizen-portal-shell .report-map-toggle:hover,
+.citizen-portal-shell .camera-open:hover,
+.citizen-portal-shell .submit-btn:hover:not(:disabled),
+.citizen-portal-shell .citizen-nav-link:hover,
+.citizen-portal-shell .theme-toggle:hover,
+.citizen-portal-shell .logout-icon:hover {
+  transform: none;
+}
+.citizen-portal-shell .report-category-options button.selected,
+.citizen-portal-shell .report-map-toggle.selected,
+.citizen-portal-shell .report-category-options button:hover {
+  transform: none;
+}
+
+/* Dark mode category chips keep a fixed hitbox and readable hover colors. */
+.theme-dark .citizen-portal-shell .report-category-options button {
+  min-height: 40px;
+  background: #13382e !important;
+  border-color: rgba(109, 151, 115, .35) !important;
+  border-radius: 4px;
+  box-shadow: none !important;
+  transform: none !important;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease !important;
+}
+.theme-dark .citizen-portal-shell .report-category-options button:hover:not(.selected) {
+  background: #1b493b !important;
+  border-color: #6d9773 !important;
+  color: #f4f9f5 !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+.theme-dark .citizen-portal-shell .report-category-options button.selected,
+.theme-dark .citizen-portal-shell .report-category-options button.selected:hover {
+  background: #ffba00 !important;
+  border-color: #ffba00 !important;
+  color: #0c3b2e !important;
+  box-shadow: none !important;
+  transform: none !important;
+}

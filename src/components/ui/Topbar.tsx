@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { Bell, Search, X, Check, LogOut } from 'lucide-react';
+import { Bell, Search, Check, LogOut } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
+import { logoutFromBackend } from '../../api';
 
 export default function Topbar() {
   const { state, dispatch } = useApp();
@@ -91,18 +92,15 @@ export default function Topbar() {
         <div className="flex items-center gap-3 pl-4 border-l border-border">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-md bg-elevated flex items-center justify-center text-lg">
-              {state.currentUser.avatar}
+              {state.currentUser?.avatar}
             </div>
             <div className="hidden md:block">
-              <p className="text-sm font-medium text-text leading-tight">{state.currentUser.name}</p>
+              <p className="text-sm font-medium text-text leading-tight">{state.currentUser?.name}</p>
               <p className="text-[10px] text-text-dim font-mono uppercase tracking-wider">{state.role}</p>
             </div>
           </div>
           <button
-            onClick={() => {
-              dispatch({ type: 'TOGGLE_ROLE' });
-              navigate('/dashboard');
-            }}
+            onClick={async () => { try { await logoutFromBackend(); } catch { /* Local token is cleared by the API client. */ } dispatch({ type: 'CLEAR_AUTH' }); navigate('/', { replace: true }); }}
             className="ml-2 p-2 rounded-md text-text-muted hover:text-danger hover:bg-danger/10 transition-all flex items-center gap-2"
             title="Log out"
           >

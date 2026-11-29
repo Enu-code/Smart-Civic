@@ -6,7 +6,7 @@ from django.db import models
 from django.core.validators import MinValueValidator, MaxValueValidator
 
 from utils.models import AuditedModel
-from utils.validators import validate_image_file
+from utils.validators import validate_image_file, validate_voice_audio
 
 
 class ComplaintCategory(models.TextChoices):
@@ -27,6 +27,7 @@ class ComplaintStatus(models.TextChoices):
     UNDER_REVIEW = "UNDER_REVIEW", "Under Review"
     ASSIGNED = "ASSIGNED", "Assigned"
     PROCESSING = "PROCESSING", "Processing"
+    PENDING_VERIFICATION = "PENDING_VERIFICATION", "Pending Admin Verification"
     RESOLVED = "RESOLVED", "Resolved"
     REJECTED = "REJECTED", "Rejected"
     DUPLICATE = "DUPLICATE", "Marked as Duplicate"
@@ -48,6 +49,8 @@ class Complaint(AuditedModel):
     complaint_id = models.CharField(max_length=20, unique=True, db_index=True, editable=False)
     title = models.CharField(max_length=300)
     description = models.TextField(max_length=2000)
+    voice_language = models.CharField(max_length=10, blank=True, choices=[("bn-IN", "Bengali"), ("hi-IN", "Hindi"), ("en-IN", "English")])
+    voice_transcript = models.TextField(blank=True, max_length=2000)
     category = models.CharField(
         max_length=30,
         choices=ComplaintCategory.choices,
@@ -100,9 +103,31 @@ class Complaint(AuditedModel):
     )
     assigned_at = models.DateTimeField(null=True, blank=True)
 
-    # Location
-    latitude = models.DecimalField(max_digits=10, decimal_places=7, null=True, blank=True)
-    longitude = models.DecimalField(max_digits=10, decimal_places=7, null=True, blank=True)
+    # Field-worker assignment & completion verification
+    assigned_worker = models.ForeignKey(
+        "users.User",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="worker_tasks",
+        limit_choices_to={"role": "WORKER"},
+    )
+    deadline_at = models.DateTimeField(null=True, blank=True)
+    after_photo = models.ImageField(
+        upload_to="completions/%Y/%m/",
+        null=True,
+        blank=True,
+        validators=[validate_image_file],
+    )
+    completion_notes = models.TextField(blank=True, max_length=2000)
+    worker_completed_at = models.DateTimeField(null=True, blank=True)
+    completed_on_time = models.BooleanField(null=True, blank=True)
+    rework_count = models.PositiveIntegerField(default=0)
+
+    # Location — 12 total digits / 7 decimal places comfortably holds any GPS
+    # coordinate (max 180.0000000 = 10 digits) at sub-meter precision.
+    latitude = models.DecimalField(max_digits=12, decimal_places=7, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=12, decimal_places=7, null=True, blank=True)
     address = models.TextField(blank=True)
     city = models.CharField(max_length=100, blank=True, db_index=True)
     state = models.CharField(max_length=100, blank=True)
@@ -116,6 +141,7 @@ class Complaint(AuditedModel):
         validators=[validate_image_file],
     )
     image_url = models.URLField(blank=True, help_text="S3 signed URL cache")
+    voice_audio = models.FileField(upload_to="reports/audio/%Y/%m/", null=True, blank=True, validators=[validate_voice_audio])
 
     # AI & Duplicate detection
     ai_summary = models.TextField(blank=True, help_text="AI-generated summary")
@@ -128,6 +154,7 @@ class Complaint(AuditedModel):
         related_name="duplicates",
     )
     ai_confidence_score = models.FloatField(null=True, blank=True)
+    damage_detection = models.JSONField(null=True, blank=True, help_text="Normalized Roboflow road-damage detection result")
 
     # Resolution
     resolution_notes = models.TextField(blank=True)
@@ -197,6 +224,25 @@ class ComplaintAuditLog(models.Model):
 
     def __str__(self):
         return f"Audit[{self.complaint.complaint_id}] {self.action} by {self.changed_by}"
+
+
+class ComplaintAttachment(models.Model):
+    """Private, persistent evidence files associated with a complaint (max two)."""
+
+    import uuid as _uuid
+
+    id = models.UUIDField(primary_key=True, default=_uuid.uuid4, editable=False)
+    complaint = models.ForeignKey(Complaint, on_delete=models.CASCADE, related_name="attachments")
+    file = models.ImageField(upload_to="complaints/%Y/%m/", validators=[validate_image_file])
+    mime_type = models.CharField(max_length=100)
+    file_size = models.PositiveBigIntegerField()
+    file_hash = models.CharField(max_length=64)
+    captured_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "complaint_attachments"
+        ordering = ["created_at", "id"]
 
 
 class ComplaintUpvote(models.Model):

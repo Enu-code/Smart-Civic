@@ -69,7 +69,12 @@ class AuthViewSet(GenericViewSet):
             return error_response(str(e))
 
         # Send verification OTP
-        OTPService.generate_and_send(user, OTPVerification.OTPPurpose.EMAIL_VERIFICATION)
+        try:
+            OTPService.generate_and_send(user, OTPVerification.OTPPurpose.EMAIL_VERIFICATION)
+        except Exception:
+            # Email delivery is ancillary; a saved account remains a successful
+            # registration even while the optional worker/broker is unavailable.
+            logger.warning("Could not queue registration verification email for %s", user.id, exc_info=True)
 
         return created_response(
             data=UserSerializer(user).data,
@@ -87,7 +92,7 @@ class AuthViewSet(GenericViewSet):
         data = serializer.validated_data
         try:
             tokens = AuthService.login_user(
-                email=data["email"],
+                email=data["identifier"],
                 password=data["password"],
                 ip_address=self.get_client_ip(request),
                 user_agent=request.META.get("HTTP_USER_AGENT", ""),

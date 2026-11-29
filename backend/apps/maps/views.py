@@ -9,6 +9,9 @@ Endpoints:
   GET  /map/cluster                  — Clustered complaint points
 """
 import logging
+from datetime import timedelta
+from django.utils import timezone
+from rest_framework import serializers
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
@@ -16,8 +19,27 @@ from rest_framework.views import APIView
 from utils.response import success_response, error_response
 from apps.complaints.repositories import ComplaintRepository
 from apps.complaints.models import Complaint
+from apps.complaints.serializers import ComplaintAttachmentSerializer
 
 logger = logging.getLogger("smartsphere")
+
+
+class PublicMapComplaintSerializer(serializers.ModelSerializer):
+    photos = ComplaintAttachmentSerializer(source="attachments", many=True, read_only=True)
+    voice_audio_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Complaint
+        fields = ["id", "complaint_id", "title", "description", "category", "severity", "status",
+                  "latitude", "longitude", "address", "city", "created_at", "photos",
+                  "voice_language", "voice_transcript", "voice_audio_url"]
+
+    def get_voice_audio_url(self, obj):
+        if not obj.voice_audio:
+            return ""
+        url = obj.voice_audio.url
+        request = self.context.get("request")
+        return request.build_absolute_uri(url) if request and url.startswith("/") else url
 
 
 class ComplaintMapView(APIView):
@@ -32,20 +54,17 @@ class ComplaintMapView(APIView):
         city = request.query_params.get("city")
         category = request.query_params.get("category")
         status_filter = request.query_params.get("status")
-        days = int(request.query_params.get("days", 90))
-
-        from django.utils import timezone
-        from datetime import timedelta
+        try:
+            days = max(1, min(int(request.query_params.get("days", 90)), 3650))
+        except ValueError:
+            return error_response("days must be an integer between 1 and 3650.")
 
         qs = Complaint.objects.filter(
             is_deleted=False,
             latitude__isnull=False,
             longitude__isnull=False,
             created_at__gte=timezone.now() - timedelta(days=days),
-        ).values(
-            "id", "complaint_id", "title", "category", "severity",
-            "status", "latitude", "longitude", "address", "city", "upvotes"
-        )
+        ).prefetch_related("attachments").order_by("-created_at")
 
         if city:
             qs = qs.filter(city__icontains=city)
@@ -54,7 +73,19 @@ class ComplaintMapView(APIView):
         if status_filter:
             qs = qs.filter(status=status_filter)
 
-        data = list(qs[:2000])  # Cap at 2000 points for performance
+        bounds = [request.query_params.get(name) for name in ("south", "north", "west", "east")]
+        if any(value is not None for value in bounds):
+            if not all(value is not None for value in bounds):
+                return error_response("Provide south, north, west, and east together.")
+            try:
+                south, north, west, east = map(float, bounds)
+            except (TypeError, ValueError):
+                return error_response("Map bounds must be numeric coordinates.")
+            if not (-90 <= south <= north <= 90 and -180 <= west <= east <= 180):
+                return error_response("Map bounds are outside valid coordinate ranges.")
+            qs = qs.filter(latitude__gte=south, latitude__lte=north, longitude__gte=west, longitude__lte=east)
+
+        data = PublicMapComplaintSerializer(qs[:2000], many=True, context={"request": request}).data
         return success_response(
             data=data,
             meta={"total": len(data), "filters": {"city": city, "category": category, "days": days}},

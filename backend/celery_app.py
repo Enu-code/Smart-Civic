@@ -17,11 +17,6 @@ app.autodiscover_tasks()
 
 # ─── Periodic Task Schedule ────────────────────────────────────────────────────
 app.conf.beat_schedule = {
-    # Sync AQI data every 30 minutes
-    "sync-aqi-data": {
-        "task": "apps.air_quality.tasks.sync_aqi_data",
-        "schedule": crontab(minute="*/30"),
-    },
     # Process pending complaint AI categorization every 5 minutes
     "process-complaint-ai": {
         "task": "apps.complaints.tasks.process_pending_ai_categorization",

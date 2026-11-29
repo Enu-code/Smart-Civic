@@ -35,3 +35,35 @@ class Notification(TimeStampedModel):
 
     def __str__(self):
         return f"[{self.notification_type}] {self.title} to {self.user.email}"
+
+
+class CitizenNotification(TimeStampedModel):
+    """
+    Notification addressed to the reporting citizen when their issue is
+    verified and marked Done by an administrator.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    citizen = models.ForeignKey(
+        "users.User", on_delete=models.CASCADE, related_name="citizen_notifications"
+    )
+    complaint = models.ForeignKey(
+        "complaints.Complaint",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="citizen_notifications",
+    )
+    title = models.CharField(max_length=200)
+    message = models.TextField()
+    is_read = models.BooleanField(default=False, db_index=True)
+
+    class Meta:
+        db_table = "citizen_notifications"
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["citizen", "is_read"]),
+        ]
+
+    def __str__(self):
+        return f"[Done] {self.title} to {self.citizen.email}"

@@ -2,15 +2,14 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useApp } from '../../context/AppContext';
 import {
-  MapPin, FileWarning, Wind, Trophy, Shield, BarChart3, ChevronLeft
+  MapPin, Shield, BarChart3, ChevronLeft
 } from 'lucide-react';
 import '../../styles/Sidebar.css';
+import { logoutFromBackend } from '../../api';
 
 const adminLinks = [
   { to: '/admin', icon: BarChart3, label: 'Admin Dashboard' },
   { to: '/map', icon: MapPin, label: 'City Map' },
-  { to: '/aqi', icon: Wind, label: 'Air Quality' },
-  { to: '/leaderboard', icon: Trophy, label: 'Leaderboard' },
 ];
 
 export default function Sidebar() {
@@ -86,12 +85,9 @@ export default function Sidebar() {
       {/* Role Switcher */}
       <div className="sidebar-role-switcher-container">
         <button
-          onClick={() => {
-            dispatch({ type: 'TOGGLE_ROLE' });
-            navigate(state.role === 'admin' ? '/dashboard' : '/admin');
-          }}
+          onClick={async () => { try { await logoutFromBackend(); } catch { /* Local token is cleared by the API client. */ } dispatch({ type: 'CLEAR_AUTH' }); navigate('/', { replace: true }); }}
           className={`sidebar-role-switcher-btn ${state.role === 'admin' ? 'admin-mode' : 'citizen-mode'}`}
-          title={collapsed ? (state.role === 'admin' ? 'Admin Mode' : 'Citizen Mode') : undefined}
+          title={collapsed ? 'Sign out' : undefined}
         >
           {state.role === 'admin' ? '🔧' : '👤'}
           <AnimatePresence initial={false}>
@@ -103,7 +99,7 @@ export default function Sidebar() {
                 transition={{ duration: 0.25, ease: "easeInOut" }}
                 style={{ overflow: 'hidden', whiteSpace: 'nowrap' }}
               >
-                {state.role === 'admin' ? 'Admin Mode' : 'Citizen Mode'}
+                Sign out
               </motion.span>
             )}
           </AnimatePresence>
