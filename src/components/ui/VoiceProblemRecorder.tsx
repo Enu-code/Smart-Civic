@@ -48,7 +48,10 @@ export default function VoiceProblemRecorder({
   const stopRef = useRef<() => void>(() => undefined);
 
   const stopRecording = useCallback(() => {
-    if (recorderRef.current?.state === 'recording') recorderRef.current.stop();
+    if (recorderRef.current?.state === 'recording') {
+      recorderRef.current.requestData();
+      recorderRef.current.stop();
+    }
     try { recognitionRef.current?.stop(); } catch { /* Recognition may already have ended. */ }
     recognitionRef.current = null;
     setRecording(false);
@@ -96,11 +99,16 @@ export default function VoiceProblemRecorder({
       recorderRef.current = recorder;
       recorder.ondataavailable = event => { if (event.data.size) chunksRef.current.push(event.data); };
       recorder.onstop = () => {
-        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
-        if (blob.size && !discardRecordingRef.current) {
+        const mimeType = recorder.mimeType || chunksRef.current[0]?.type || 'audio/webm';
+        const extension = mimeType.includes('mp4') ? 'mp4' : mimeType.includes('ogg') ? 'ogg' : 'webm';
+        const blob = new File(chunksRef.current, `voice-report.${extension}`, { type: mimeType });
+        if (blob.size > 0 && !discardRecordingRef.current) {
           setAudioUrl(previous => { if (previous) URL.revokeObjectURL(previous); const next = URL.createObjectURL(blob); audioUrlRef.current = next; return next; });
           onAudioChange(blob);
           setStatus('Recording saved. Preview it or re-record.');
+        } else if (!discardRecordingRef.current) {
+          onAudioChange(null);
+          setStatus('No audio was captured. Please record again and allow microphone access.');
         }
         discardRecordingRef.current = false;
         stream.getTracks().forEach(track => track.stop());

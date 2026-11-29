@@ -139,6 +139,7 @@ export default function ReportComplaint() {
     const citizen = state.currentUser;
     const category = form.category;
     if (!citizen || citizen.role !== 'citizen' || form.lat === null || form.lng === null || !category) { setConfirmOpen(false); return setError('Sign in with a citizen account and add a location before submitting.'); }
+    setIsSubmitting(true);
     const snapshot = {
       title: `${category} issue`, description: form.description.trim(), category, priority: form.priority,
       location: { lat: form.lat, lng: form.lng, address: form.site },
@@ -156,7 +157,7 @@ export default function ReportComplaint() {
       citizenId: citizen.id, citizenName: citizen.name, citizenPhone: citizen.phone || undefined,
       department: categoryDepartments[category], createdAt: now, updatedAt: now, estimatedResolution: '', upvotes: 0, timeline: [],
     } });
-    setConfirmOpen(false); setIsSubmitting(false); setError('');
+    setConfirmOpen(false); setError('');
     setSuccess('Report submitted — syncing with the civic server…');
     setForm({ site: '', lat: null, lng: null, category: '', description: '', priority: 'Medium' }); setPhotos([]);
     setVoiceAudio(null); setVoiceTranscript(''); voiceTranscriptRef.current = ''; setVoiceLanguage('en-IN'); setVoiceRecorderKey(value => value + 1); setDamageDetection(null); setScanningDamage(false);
